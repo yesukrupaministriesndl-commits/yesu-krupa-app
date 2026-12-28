@@ -62,12 +62,17 @@ header button{background:#ffffff18;color:#fff}
 .fall{position:fixed;top:-12px;width:6px;height:10px;pointer-events:none;animation:fall linear infinite}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 @media(prefers-reduced-motion:reduce){.fall{display:none}}
+input,textarea,select{width:100%;margin-top:10px;padding:12px;border-radius:12px;border:1px solid #8886;background:var(--bg);color:var(--text);font:16px Mandali,sans-serif}
+.lyrics{white-space:pre-wrap;margin-top:10px}
+summary{cursor:pointer}
+.row .sel{background:var(--gold);color:#111}
 </style>
 </head>
 <body>
 <header><img src="data:image/jpeg;base64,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" alt="Logo"><h1 id="name"></h1><button id="lang"></button><button id="theme" aria-label="Theme">🌓</button></header>
 <main id="main"></main>
 <nav id="nav"></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Mee details ikkada pettandi
 const CHANNEL_ID = "";   // UC...
@@ -128,7 +133,76 @@ function videos() {
  <h2>${t("అన్ని వీడియోలు","All videos")}</h2>${f("videoseries?list=UU" + CHANNEL_ID.slice(2))}`;
 }
 
-const tabs = [["🏠","హోమ్","Home",home],["🎵","పాటలు","Songs",soon],["📖","బైబిల్","Bible",soon],null,["▶️","సందేశాలు","Messages",videos],["☰","మరిన్ని","More",soon],["🖼️","గ్యాలరీ","Gallery",soon]];
+const db = window.supabase ? window.supabase.createClient("https://xpuscchljkbcmfmulyeg.supabase.co", "sb_publishable_l-Nvv017Uw-rzBl-0QkdtA_iroWJZtw") : null;
+let list = [], sec = "ykm", find = "", admin = false, loadErr = "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function loadSongs() {
+  if (!db) { loadErr = "library"; return render(); }
+  const { data, error } = await db.from("songs").select("*").order("title");
+  loadErr = error ? error.message : "";
+  if (data) list = data;
+  render();
+}
+function songItems() {
+  const found = list.filter(s => s.section === sec && (s.title + s.lyrics).toLowerCase().includes(find.toLowerCase()));
+  if (loadErr) return `<div class="card">${t("పాటలు తెరవలేకపోయాం. ఇంటర్నెట్ చూడండి.","Could not load songs. Check your internet.")}<br><small class="mute">${esc(loadErr)}</small></div>`;
+  return found.map(s => `<details class="card"><summary>${esc(s.title)}</summary><p class="lyrics">${esc(s.lyrics)}</p>
+    <button onclick="copySong(${s.id},this)">${t("కాపీ","Copy")}</button>${admin ? ` <button onclick="delSong(${s.id})">${t("తొలగించు","Delete")}</button>` : ""}</details>`).join("")
+    || `<div class="card mute">${t("ఇంకా పాటలు లేవు.","No songs yet.")}</div>`;
+}
+const songs = () => `<div class="row"><button class="${sec==="ykm"?"sel":""}" onclick="sec='ykm';render()">${t("యేసు కృప పాటలు","Yesu Krupa songs")}</button><button class="${sec==="telugu"?"sel":""}" onclick="sec='telugu';render()">${t("తెలుగు క్రైస్తవ పాటలు","Telugu Christian songs")}</button></div>
+  <input placeholder="${t("పాట వెతకండి","Search songs")}" value="${esc(find)}" oninput="find=this.value;document.getElementById('list').innerHTML=songItems()">
+  <div id="list">${songItems()}</div>`;
+
+const more = () => !admin
+  ? `<h2>${t("అడ్మిన్ లాగిన్","Admin login")}</h2><div class="card"><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button onclick="login()">${t("లాగిన్","Log in")}</button><p id="msg"></p></div>`
+  : `<h2>${t("కొత్త పాట","New song")}</h2><div class="card"><select id="ns"><option value="ykm">${t("యేసు కృప పాటలు","Yesu Krupa songs")}</option><option value="telugu">${t("తెలుగు క్రైస్తవ పాటలు","Telugu Christian songs")}</option></select>
+    <input id="nt" placeholder="${t("పాట పేరు","Title")}"><textarea id="nl" rows="8" placeholder="${t("పాట సాహిత్యం","Lyrics")}"></textarea>
+    <button onclick="addSong()">${t("పాట సేవ్ చేయండి","Save song")}</button><p id="msg"></p></div>
+    <button onclick="logout()">${t("లాగౌట్","Log out")}</button>`;
+
+const val = id => document.getElementById(id).value.trim();
+const say = text => document.getElementById("msg").textContent = text;
+
+async function checkAdmin() {
+  if (!db) return;
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return;
+  const { data } = await db.from("admins").select("user_id");
+  admin = !!(data && data.length);
+  render();
+}
+async function login() {
+  if (!db) return say("Internet?");
+  const { error } = await db.auth.signInWithPassword({ email: val("em"), password: val("pw") });
+  if (error) return say(error.message);
+  await checkAdmin();
+  if (!admin) say(t("ఈ ఖాతా అడ్మిన్ కాదు.","This account is not an admin."));
+}
+async function logout() { await db.auth.signOut(); admin = false; render(); }
+async function addSong() {
+  const song = { section: val("ns"), title: val("nt"), lyrics: val("nl") };
+  if (!song.title || !song.lyrics) return say(t("పేరు, సాహిత్యం రెండూ రాయండి.","Enter both title and lyrics."));
+  const { error } = await db.from("songs").insert(song);
+  if (error) return say(error.message);
+  await loadSongs();
+  say(t("పాట సేవ్ అయింది ✅","Song saved ✅"));
+}
+let armed = 0;
+async function delSong(id) {
+  if (armed !== id) { armed = id; event.target.textContent = t("మళ్లీ నొక్కండి","Tap again"); return; }
+  const { error } = await db.from("songs").delete().eq("id", id);
+  if (error) loadErr = error.message;
+  await loadSongs();
+}
+function copySong(id, b) {
+  const s = list.find(x => x.id === id);
+  navigator.clipboard.writeText(s.title + "\n\n" + s.lyrics);
+  b.textContent = "✓";
+}
+
+const tabs = [["🏠","హోమ్","Home",home],["🎵","పాటలు","Songs",songs],["📖","బైబిల్","Bible",soon],null,["▶️","సందేశాలు","Messages",videos],["☰","మరిన్ని","More",more],["🖼️","గ్యాలరీ","Gallery",soon]];
 
 function render() {
  document.documentElement.lang = lang;
@@ -144,6 +218,8 @@ function share() {
 document.getElementById("lang").onclick = () => { lang = t("en","te"); try { localStorage.lang = lang } catch {} render(); };
 document.getElementById("theme").onclick = () => { const on = document.body.classList.toggle("light"); try { localStorage.light = on ? "1" : "" } catch {} };
 render();
+loadSongs();
+checkAdmin();
 for (let i=0;i<18;i++) { const e=document.createElement("i"); e.className="fall"; e.style.cssText=`left:${Math.random()*100}%;background:${["#eaae1f","#8b5cf6","#ec4899"][i%3]};animation-duration:${7+Math.random()*8}s;animation-delay:-${Math.random()*10}s`; document.body.append(e); }
 </script>
 </body>
