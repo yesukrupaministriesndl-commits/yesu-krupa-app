@@ -66,6 +66,7 @@ input,textarea,select{width:100%;margin-top:10px;padding:12px;border-radius:12px
 .lyrics{white-space:pre-wrap;margin-top:10px}
 summary{cursor:pointer}
 .row .sel{background:var(--gold);color:#111}
+audio{width:100%;margin-top:10px}
 </style>
 </head>
 <body>
@@ -147,8 +148,8 @@ async function loadSongs() {
 function songItems() {
   const found = list.filter(s => s.section === sec && (s.title + s.lyrics).toLowerCase().includes(find.toLowerCase()));
   if (loadErr) return `<div class="card">${t("పాటలు తెరవలేకపోయాం. ఇంటర్నెట్ చూడండి.","Could not load songs. Check your internet.")}<br><small class="mute">${esc(loadErr)}</small></div>`;
-  return found.map(s => `<details class="card"><summary>${esc(s.title)}</summary><p class="lyrics">${esc(s.lyrics)}</p>
-    <button onclick="copySong(${s.id},this)">${t("కాపీ","Copy")}</button>${admin ? ` <button onclick="delSong(${s.id})">${t("తొలగించు","Delete")}</button>` : ""}</details>`).join("")
+  return found.map(s => `<details class="card"><summary>${esc(s.title)}</summary>${s.audio_url ? `<audio controls preload="none" src="${esc(s.audio_url)}"></audio>` : ""}<p class="lyrics">${esc(s.lyrics)}</p>
+    <button onclick="copySong(${s.id},this)">${t("కాపీ","Copy")}</button>${admin ? ` <button onclick="editSong(${s.id})">${t("మార్చు","Edit")}</button> <button onclick="delSong(${s.id})">${t("తొలగించు","Delete")}</button>` : ""}</details>`).join("")
     || `<div class="card mute">${t("ఇంకా పాటలు లేవు.","No songs yet.")}</div>`;
 }
 const songs = () => `<div class="row"><button class="${sec==="ykm"?"sel":""}" onclick="sec='ykm';render()">${t("యేసు కృప పాటలు","Yesu Krupa songs")}</button><button class="${sec==="telugu"?"sel":""}" onclick="sec='telugu';render()">${t("తెలుగు క్రైస్తవ పాటలు","Telugu Christian songs")}</button></div>
@@ -157,8 +158,8 @@ const songs = () => `<div class="row"><button class="${sec==="ykm"?"sel":""}" on
 
 const more = () => !admin
   ? `<h2>${t("అడ్మిన్ లాగిన్","Admin login")}</h2><div class="card"><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button onclick="login()">${t("లాగిన్","Log in")}</button><p id="msg"></p></div>`
-  : `<h2>${t("కొత్త పాట","New song")}</h2><div class="card"><select id="ns"><option value="ykm">${t("యేసు కృప పాటలు","Yesu Krupa songs")}</option><option value="telugu">${t("తెలుగు క్రైస్తవ పాటలు","Telugu Christian songs")}</option></select>
-    <input id="nt" placeholder="${t("పాట పేరు","Title")}"><textarea id="nl" rows="8" placeholder="${t("పాట సాహిత్యం","Lyrics")}"></textarea>
+  : `<h2>${editing ? t("పాట మార్చండి","Edit song") : t("కొత్త పాట","New song")}</h2><p class="mute">${t("మొత్తం పాటలు","Total songs")}: ${list.length}</p><div class="card"><select id="ns"><option value="ykm">${t("యేసు కృప పాటలు","Yesu Krupa songs")}</option><option value="telugu">${t("తెలుగు క్రైస్తవ పాటలు","Telugu Christian songs")}</option></select>
+    <label class="mute">MP3 (${t("ఒకేసారి చాలా ఎంచుకోవచ్చు","you can pick many")})</label><input id="nf" type="file" accept=".mp3,audio/mpeg" multiple><input id="nt" placeholder="${t("పాట పేరు","Title")}"><textarea id="nl" rows="8" placeholder="${t("పాట సాహిత్యం","Lyrics")}"></textarea>
     <button onclick="addSong()">${t("పాట సేవ్ చేయండి","Save song")}</button><p id="msg"></p></div>
     <button onclick="logout()">${t("లాగౌట్","Log out")}</button>`;
 
@@ -181,18 +182,52 @@ async function login() {
   if (!admin) say(t("ఈ ఖాతా అడ్మిన్ కాదు.","This account is not an admin."));
 }
 async function logout() { await db.auth.signOut(); admin = false; render(); }
+let editing = 0, busy = false;
+async function upload(file) {
+  const path = Date.now() + "-" + Math.random().toString(36).slice(2,8) + ".mp3";
+  const { error } = await db.storage.from("songs").upload(path, file, { contentType: "audio/mpeg", cacheControl: "31536000" });
+  if (error) throw error;
+  return db.storage.from("songs").getPublicUrl(path).data.publicUrl;
+}
+const dropFile = url => url && db.storage.from("songs").remove([url.split("/").pop()]);
 async function addSong() {
-  const song = { section: val("ns"), title: val("nt"), lyrics: val("nl") };
-  if (!song.title || !song.lyrics) return say(t("పేరు, సాహిత్యం రెండూ రాయండి.","Enter both title and lyrics."));
-  const { error } = await db.from("songs").insert(song);
-  if (error) return say(error.message);
-  await loadSongs();
-  say(t("పాట సేవ్ అయింది ✅","Song saved ✅"));
+  if (busy) return;
+  const section = val("ns"), title = val("nt"), lyrics = val("nl"), files = [...document.getElementById("nf").files];
+  const old = list.find(x => x.id === editing);
+  if ((old || files.length < 2) && !title && !(files.length && !old)) return say(t("పాట పేరు రాయండి.","Enter a title."));
+  busy = true;
+  let done = 0, skipped = 0;
+  try {
+    for (const f of (old || !files.length) ? [files[0]] : files) {
+      const name = (files.length > 1 && !old) || !title ? f.name.replace(/\.mp3$/i,"") : title;
+      if (!old && list.some(x => x.section === section && x.title === name)) { skipped++; continue; }
+      say(t("అప్‌లోడ్ అవుతోంది... ","Uploading... ") + (done+1) + "/" + (files.length || 1));
+      const song = { section, title: name, lyrics: files.length > 1 ? "" : lyrics };
+      if (f) song.audio_url = await upload(f);
+      const { error } = old ? await db.from("songs").update(song).eq("id", old.id) : await db.from("songs").insert(song);
+      if (error) { await dropFile(song.audio_url); throw error; }
+      if (old && f) await dropFile(old.audio_url);
+      done++;
+    }
+    editing = 0;
+    await loadSongs();
+    say(done + t(" పాటలు సేవ్ అయ్యాయి ✅"," saved ✅") + (skipped ? " · " + skipped + t(" ముందే ఉన్నాయి"," already there") : ""));
+  } catch (e) { say(done + " ✅, ❌ " + e.message); }
+  busy = false;
+}
+function editSong(id) {
+  const s = list.find(x => x.id === id);
+  editing = id; tab = 5; render(); scrollTo(0,0);
+  document.getElementById("ns").value = s.section;
+  document.getElementById("nt").value = s.title;
+  document.getElementById("nl").value = s.lyrics;
 }
 let armed = 0;
 async function delSong(id) {
   if (armed !== id) { armed = id; event.target.textContent = t("మళ్లీ నొక్కండి","Tap again"); return; }
+  const url = list.find(x => x.id === id).audio_url;
   const { error } = await db.from("songs").delete().eq("id", id);
+  if (!error) await dropFile(url);
   if (error) loadErr = error.message;
   await loadSongs();
 }
