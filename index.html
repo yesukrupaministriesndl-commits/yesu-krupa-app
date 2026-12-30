@@ -138,6 +138,7 @@ header{gap:5px}header img{width:40px}header button{padding:5px 8px}h1{font-size:
 .song-row button{background:none;padding:6px}.song-row .pl{color:var(--gold);background:#eaae1f22;border-radius:50%;width:38px;height:38px}
 .soon{color:var(--gold)}.person img{width:44px;height:44px;border-radius:50%;object-fit:cover;vertical-align:middle}.person small{display:block}
 .opt{display:block;width:100%;margin-top:8px;text-align:left;border:1px solid #8886}.card .opt{background:var(--card);color:var(--text)}.card .opt.right{background:#15803d;color:#fff}.card .opt.wrong{background:#b91c1c;color:#fff}
+#gate{position:fixed;inset:0;z-index:45;background:var(--bg);overflow:auto;padding:24px 16px;text-align:center}#gate[hidden]{display:none}#gate .box-in{max-width:420px;margin:auto}#gate img{width:96px;border-radius:50%;display:block;margin:12px auto}#gate button{margin-top:10px}
 </style>
 </head>
 <body>
@@ -703,6 +704,63 @@ settings = function () {
   ${[0,1,2,3].map(n => f(q.te[n],`draft.quiz[${i}].te[${n}]`,`${n+1} · ${t("తెలుగు","Telugu")}`) + f(q.en[n],`draft.quiz[${i}].en[${n}]`,`${n+1} · ${t("ఇంగ్లీష్","English")}`)).join("")}
   <label>${t("సరైన జవాబు","Correct answer")}<select onchange="draft.quiz[${i}].a=+this.value">${[0,1,2,3].map(n => `<option value="${n}" ${q.a === n ? "selected" : ""}>${n+1}</option>`).join("")}</select></label><button onclick="draft.quiz.splice(${i},1);tell('')">${t("తొలగించు","Delete")}</button></div>`).join("")}<button onclick="draft.quiz.push({q_te:'',q_en:'',te:['','','',''],en:['','','',''],a:0});tell('')">+ ${t("కొత్త ప్రశ్న","Add question")}</button></details>` + base;
 };
+render();
+</script>
+<script>
+if (me && !me.code) me = null;
+const gate = document.createElement("div"); gate.id = "gate"; gate.hidden = true; document.body.append(gate);
+let signup = false;
+const field = (id,type,te,en) => `<input id="${id}" type="${type}" placeholder="${t(te,en)}">`;
+function showGate() {
+  gate.hidden = false;
+  gate.innerHTML = `<div class="box-in"><button onclick="lang=lang==='te'?'en':'te';render();showGate()">${t("EN","తె")}</button>
+  <img src="${esc(cfg.logo)}" alt=""><h2>${t("విశ్వాసి లాగిన్","Believers Login")}</h2>
+  ${signup ? field("gn","text","పేరు","Name") : ""}${field("gp","tel","ఫోన్ నంబర్","Phone number")}${field("gw","password","పాస్‌వర్డ్ (కనీసం 6)","Password (min 6)")}${signup ? field("ga","text","చిరునామా (ఐచ్ఛికం)","Address (optional)") : ""}
+  <button class="save" onclick="enter()">${signup ? t("నమోదు","Sign up") : t("లాగిన్","Log in")}</button>
+  <p id="gm"></p><button onclick="signup=!signup;showGate()">${signup ? t("ఖాతా ఉంది · లాగిన్","I have an account") : t("కొత్త ఖాతా","New account")}</button>
+  <button onclick="gate.hidden=true">${t("స్కిప్","Skip")}</button>
+  <p class="mute">${t("మీ వివరాలు చర్చి లిస్ట్ కోసం సేవ్ చేస్తాం. పాస్‌వర్డ్ మర్చిపోతే అడ్మిన్‌ను అడగండి.","We save your details for the church list. If you forget your password, ask the admin.")}</p></div>`;
+}
+const gsay = x => document.getElementById("gm").textContent = x;
+async function enter() {
+  const phone = digits(val("gp")), pw = document.getElementById("gw").value;
+  if (cfg.admin_phone && phone === digits(cfg.admin_phone)) { gate.hidden = true; askAdmin = true; mv = ""; tab = 5; return render(); }
+  if (phone.length !== 10 || pw.length < 6 || (signup && !val("gn"))) return gsay(t("వివరాలు సరిగ్గా రాయండి.","Please fill the details correctly."));
+  if (!db) return gsay(fail());
+  const { data, error } = signup ? await db.rpc("believer_register", { p_name:val("gn"), p_phone:phone, p_pw:pw, p_address:val("ga") }) : await db.rpc("believer_login", { p_phone:phone, p_pw:pw });
+  if (error) return gsay(fail());
+  if (!data) return gsay(signup ? t("ఈ నంబర్ ముందే ఉంది.","This number is already registered.") : t("నంబర్ లేదా పాస్‌వర్డ్ తప్పు.","Wrong number or password."));
+  me = data; keep("me", me); gate.hidden = true; render();
+}
+document.addEventListener("click", e => {
+  if (me || admin || (askAdmin && tab === 5) || !e.target.closest("#main,#nav,#mini")) return;
+  e.preventDefault(); e.stopPropagation(); showGate();
+}, true);
+loadPeople = async function () {
+  const { data, error } = await db.from("believers").select("id,name,phone,address,created_at").order("created_at",{ascending:false});
+  people = error ? [] : data; render();
+};
+async function resetPw(id,b) {
+  const pw = document.getElementById("r"+id).value;
+  if (pw.length < 6) return b.textContent = t("కనీసం 6 అక్షరాలు","Min 6 characters");
+  const { error } = await db.rpc("believer_reset", { p_id:id, p_pw:pw });
+  b.textContent = error ? fail() : "✅";
+}
+const ykmId = n => "YKM" + String(n).padStart(4,"0");
+const more4 = tabs[5][3];
+tabs[5][3] = () => {
+  if (admin) { const h = panel(); return h + `<button onclick="loadPeople()">👥 ${t("భక్తుల లిస్ట్","Believers list")}</button>` + (people || []).map(p => `<div class="card">${ykmId(p.id)} · ${esc(p.name)}<br>${esc(p.phone)}<br><small class="mute">${esc(p.address || "")}</small><input id="r${p.id}" placeholder="${t("కొత్త పాస్‌వర్డ్","New password")}"><button onclick="resetPw(${p.id},this)">${t("పాస్‌వర్డ్ రీసెట్","Reset password")}</button></div>`).join(""); }
+  if (mv === "quiz" || askAdmin) return more4();
+  const item = (label,act) => `<button class="card item" onclick="${act}">${label}</button>`;
+  const list5 = v => `tab=1;go('${v}')`;
+  return (me ? `<div class="card verse">${esc(me.name)}<br><small>ID: ${esc(me.code)}</small></div>` : item("👤 " + t("విశ్వాసి లాగిన్","Believers Login"), "showGate()"))
+    + item("❤️ " + t("ఇష్టమైన పాటలు","Liked songs") + " · " + liked.length, list5("liked")) + item("🕒 " + t("హిస్టరీ","History"), list5("recent")) + item("⬇️ " + t("ఆఫ్‌లైన్ పాటలు","Offline songs") + " · " + Object.keys(blobs).length, list5("off"))
+    + item("❓ " + t("బైబిల్ క్విజ్","Bible quiz"), "mv='quiz';render()") + (me ? item(t("లాగౌట్","Log out"), "me=null;keep('me',null);render();showGate()") : "") + (cfg.admin_phone ? "" : item(t("అడ్మిన్","Admin"), "askAdmin=true;render()"));
+};
+setTimeout(async () => {
+  const s = db ? (await db.auth.getSession()).data.session : null;
+  if (!me && !s) showGate();
+}, 2400);
 render();
 </script>
 </body>
