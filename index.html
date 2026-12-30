@@ -125,6 +125,8 @@ header{gap:5px}header img{width:40px}header button{padding:5px 8px}h1{font-size:
 @keyframes up{from{transform:translateY(30px);opacity:0}}
 #pop{position:fixed;inset:0;z-index:40;background:#000a;display:flex;align-items:flex-end;padding:16px}
 #pop[hidden]{display:none}#pop .card{width:100%;max-width:480px;margin:auto auto 0}
+.lyrics{font-size:var(--lf,22px)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin-top:10px}.chips>*{flex:none}.chips .sel{background:var(--gold);color:#111}
 </style>
 </head>
 <body>
@@ -513,6 +515,77 @@ const installBtn = document.getElementById("install");
 if (standalone()) installBtn.hidden = true;
 addEventListener("appinstalled", () => { installBtn.hidden = true; showPop(""); });
 setTimeout(() => { document.getElementById("splash").remove(); showPop("notify"); }, 2400);
+</script>
+<script>
+DEF.singers = [{id:"yesanna",te:"బ్రదర్ అందనం ఏసన్న గారు",en:"Bro. Andanam Yesanna Garu"},{id:"rabbi",te:"ప్రిన్స్ రబ్బీ అందనం గారు",en:"Prince Rabbi Andanam Garu"},{id:"sudhakar",te:"అందనం సుధాకర్ గారు",en:"Andanam Sudhakar Garu"}];
+cfg.singers = cfg.singers || DEF.singers;
+let filter = "", size = 22; const blobs = {};
+try { size = Number(localStorage.getItem("lsize")) || 22; } catch {}
+const setSize = d => { size = Math.min(40, Math.max(16, size + d)); document.documentElement.style?.setProperty("--lf", size + "px"); try { localStorage.setItem("lsize", size); } catch {} };
+setSize(0);
+const singers = () => cfg.singers || [];
+const sname = x => esc(lang === "en" && x.en || x.te);
+songItems = function () {
+  const q = find.toLowerCase();
+  const out = ykm().filter(s => (!filter || (filter === "off" ? blobs[s.audio_url] : s.singer === filter)) && [s.title,s.title_en,s.lyrics].join(" ").toLowerCase().includes(q))
+    .map(s => `<button class="card item" onclick="openSong(${s.id})"><b>${ykm().indexOf(s)+1}.</b> ${esc(pick(s,"title"))}${blobs[s.audio_url] ? " ✅" : s.audio_url ? " 🎵" : ""}</button>`).join("");
+  return out || `<div class="card mute">${loadErr ? t("ఇంటర్నెట్ చూడండి.","Check your internet.") : t("ఇంకా పాటలు లేవు.","No songs yet.")}</div>`;
+};
+const songs2 = () => {
+  if (byId(openId)) return songView(byId(openId));
+  const chip = (v,label) => `<button class="${filter===v?"sel":""}" onclick="filter='${v}';render()">${label}</button>`;
+  return `<h2>${t("గాయకులు","Singers")}</h2><div class="chips">${chip("",t("అన్నీ","All"))}${singers().map(x => chip(esc(x.id), sname(x))).join("")}${chip("off","⬇ " + t("డౌన్‌లోడ్స్","Downloads"))}</div>
+  <input placeholder="${t("పాట వెతకండి","Search songs")}" value="${esc(find)}" oninput="find=this.value;document.getElementById('list').innerHTML=songItems()"><div id="list">${songItems()}</div>`;
+};
+const baseView = songView;
+songView = function (s) {
+  const off = blobs[s.audio_url];
+  const tools = `<div class="chips"><button onclick="setSize(-2)">A−</button><button onclick="setSize(2)">A+</button>${s.audio_url ? `<button onclick="offline(${s.id},this)">${off ? t("ఆఫ్‌లైన్ నుంచి తీసేయండి","Remove offline") : "⬇ " + t("ఆఫ్‌లైన్ సేవ్","Save offline")}</button>` : ""}${/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(s.youtube || "") ? `<a class="btn" target="_blank" href="${esc(s.youtube)}">▶ YouTube</a>` : ""}</div>`;
+  return baseView(s).replace('<p class="lyrics">', () => tools + '<p class="lyrics">');
+};
+async function offline(id, b) {
+  const url = byId(id).audio_url;
+  try {
+    const c = await caches.open("songs-offline");
+    if (blobs[url]) { await c.delete(url); delete blobs[url]; }
+    else {
+      b.textContent = t("సేవ్ అవుతోంది...","Saving...");
+      const r = await fetch(url); if (!r.ok) throw 0;
+      await c.put(url, r.clone()); blobs[url] = URL.createObjectURL(await r.blob());
+    }
+    render();
+  } catch { b.textContent = t("సేవ్ కాలేదు.","Could not save."); }
+}
+async function loadOffline() {
+  if (typeof caches === "undefined") return;
+  const c = await caches.open("songs-offline");
+  for (const req of await c.keys()) blobs[req.url] = URL.createObjectURL(await (await c.match(req)).blob());
+  render();
+}
+const baseToggle = toggle;
+toggle = function (id) {
+  const s = byId(id); if (!s) return;
+  const url = s.audio_url; if (blobs[url]) s.audio_url = blobs[url];
+  baseToggle(id); s.audio_url = url;
+};
+const baseLoad = loadSongs;
+loadSongs = async function () {
+  try { await baseLoad(); } catch { loadErr = "offline"; }
+  try {
+    if (!loadErr) localStorage.setItem("songlist", JSON.stringify(list));
+    else { const old = JSON.parse(localStorage.getItem("songlist")); if (old) { list = old; loadErr = ""; render(); } }
+  } catch {}
+};
+fields.singer = "singer"; fields.youtube = "yt";
+tabs[1][3] = songs2;
+tabs[5][3] = () => adminPage().replace('<input id="nf"', () => `<select id="singer"><option value="">${t("గాయకుడిని ఎంచుకోండి","Choose singer")}</option>${singers().map(x => `<option value="${esc(x.id)}">${sname(x)}</option>`).join("")}</select><input id="yt" placeholder="${t("YouTube లింక్","YouTube link")}"><input id="nf"`);
+const baseSettings = settings;
+settings = function () {
+  draft = draft || JSON.parse(JSON.stringify(cfg));
+  draft.singers = draft.singers || JSON.parse(JSON.stringify(DEF.singers));
+  return `<details class="card"><summary>${t("గాయకులు","Singers")}</summary>${draft.singers.map((x,i) => `<div class="card"><input value="${esc(x.te)}" placeholder="${t("పేరు (తెలుగు)","Name (Telugu)")}" oninput="draft.singers[${i}].te=this.value"><input value="${esc(x.en)}" placeholder="${t("పేరు (ఇంగ్లీష్)","Name (English)")}" oninput="draft.singers[${i}].en=this.value"><button onclick="draft.singers.splice(${i},1);tell('')">${t("తొలగించు","Delete")}</button></div>`).join("")}<button onclick="draft.singers.push({id:'s'+Date.now(),te:'',en:''});tell('')">+ ${t("కొత్తది","Add")}</button></details>` + baseSettings();
+};
+render(); loadSongs(); loadOffline().catch(() => {});
 </script>
 </body>
 </html>
