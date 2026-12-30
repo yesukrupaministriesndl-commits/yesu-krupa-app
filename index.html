@@ -137,6 +137,7 @@ header{gap:5px}header img{width:40px}header button{padding:5px 8px}h1{font-size:
 .song-row img{width:48px;height:48px;border-radius:10px;object-fit:cover}.song-row>div{flex:1;min-width:0}.song-row small{display:block}
 .song-row button{background:none;padding:6px}.song-row .pl{color:var(--gold);background:#eaae1f22;border-radius:50%;width:38px;height:38px}
 .soon{color:var(--gold)}.person img{width:44px;height:44px;border-radius:50%;object-fit:cover;vertical-align:middle}.person small{display:block}
+.opt{display:block;width:100%;margin-top:8px;text-align:left;border:1px solid #8886}.card .opt{background:var(--card);color:var(--text)}.card .opt.right{background:#15803d;color:#fff}.card .opt.wrong{background:#b91c1c;color:#fff}
 </style>
 </head>
 <body>
@@ -653,6 +654,54 @@ settings = function () {
   const base = artSettings();
   const up = (kind,i,name,url) => `<div class="card">${name}${url ? ` <img src="${esc(url)}" width="60" alt="">` : ""}<input type="file" accept="image/*" onchange="art('${kind}',${i},this.files[0])"></div>`;
   return `<details class="card"><summary>${t("ఆల్బమ్, గాయకుల ఫోటోలు","Album and singer photos")}</summary>${albums().map((n,i) => up("album",i,esc(n),(draft.covers || {})[n])).join("")}${draft.singers.map((x,i) => up("singer",i,sname(x),x.photo)).join("")}</details>` + base;
+};
+render();
+</script>
+<script>
+let me = store("me", null), mv = "", askAdmin = false, people = null, picked = null;
+const digits = p => String(p || "").replace(/\D/g,"").slice(-10);
+DEF.quiz = [{ q_te:"యేసు ఎక్కడ జన్మించాడు?", q_en:"Where was Jesus born?", te:["నజరేతు","బేత్లెహేము","యెరూషలేము","కపెర్నహూము"], en:["Nazareth","Bethlehem","Jerusalem","Capernaum"], a:1 },
+  { q_te:"ఓడను ఎవరు నిర్మించారు?", q_en:"Who built the ark?", te:["నోవహు","మోషే","అబ్రాహాము","దావీదు"], en:["Noah","Moses","Abraham","David"], a:0 }];
+function quizView() {
+  const all = (cfg.quiz || []).length ? cfg.quiz : DEF.quiz, q = all[Math.floor(ist()/86400000) % all.length];
+  const opts = lang === "en" && q.en[0] ? q.en : q.te;
+  return `<h2>${t("నేటి బైబిల్ క్విజ్","Today's Bible quiz")}</h2><div class="card">${esc(lang === "en" && q.q_en || q.q_te)}
+  ${opts.map((o,i) => `<button class="opt ${picked === null ? "" : i === q.a ? "right" : i === picked ? "wrong" : ""}" onclick="if(picked===null){picked=${i};render()}">${esc(o)}</button>`).join("")}
+  <p>${picked === null ? "" : picked === q.a ? t("సరైన జవాబు ✅","Correct ✅") : t("తప్పు జవాబు ❌","Wrong ❌")}</p></div>`;
+}
+async function join() {
+  const name = val("bn"), phone = val("bp"), address = val("ba");
+  if (cfg.admin_phone && digits(phone) === digits(cfg.admin_phone)) { askAdmin = true; return render(); }
+  if (!name || digits(phone).length < 10) return say(t("పేరు, సరైన ఫోన్ నంబర్ రాయండి.","Enter your name and a valid phone number."));
+  const { error } = await db.from("believers").insert({ name, phone, address });
+  if (error) return say(fail());
+  me = { name }; keep("me", me); render();
+}
+async function loadPeople() {
+  const { data, error } = await db.from("believers").select("*").order("created_at",{ascending:false});
+  people = error ? [] : data; render();
+}
+const panel = tabs[5][3];
+tabs[5][3] = () => {
+  if (admin) return panel() + `<button onclick="loadPeople()">👥 ${t("భక్తుల లిస్ట్","Believers list")}</button>` + (people ? people.map(p => `<div class="card">${esc(p.name)}<br><a href="tel:${esc(digits(p.phone))}">${esc(p.phone)}</a><br><small class="mute">${esc(p.address || "")}</small></div>`).join("") || `<p>${t("ఇంకా ఎవరూ లేరు.","No one yet.")}</p>` : "");
+  const back = `<button onclick="mv='';askAdmin=false;render()">← ${t("వెనక్కి","Back")}</button>`;
+  if (mv === "quiz") return back + quizView();
+  if (askAdmin) return back + panel();
+  return `<button class="card item" onclick="mv='quiz';render()">❓ ${t("బైబిల్ క్విజ్","Bible quiz")}</button>` + (me ? `<div class="card">🙏 ${esc(me.name)}</div>` :
+    `<h2>${t("విశ్వాసి నమోదు","Join us")}</h2><div class="card">${box("bn","పేరు","Name")}<input id="bp" type="tel" placeholder="${t("ఫోన్ నంబర్","Phone number")}">${box("ba","చిరునామా (ఐచ్ఛికం)","Address (optional)")}<small class="mute">${t("మీ వివరాలు చర్చి లిస్ట్ కోసం సేవ్ చేస్తాం.","We save your details for the church list.")}</small><br><button onclick="join()">${t("నమోదు","Join")}</button><p id="msg"></p></div>`)
+  + (cfg.admin_phone ? "" : `<button onclick="askAdmin=true;render()">${t("అడ్మిన్","Admin")}</button>`);
+};
+const baseHome = tabs[0][3];
+tabs[0][3] = () => baseHome().replace(" 🙏</h2>", () => `${me ? ", " + esc(me.name) : ""} 🙏</h2>`) + `<button class="card item" onclick="mv='quiz';tab=5;render();scrollTo(0,0)">❓ ${t("బైబిల్ క్విజ్","Bible quiz")}</button>`;
+const quizBase = settings;
+settings = function () {
+  const base = quizBase();
+  draft.quiz = draft.quiz || JSON.parse(JSON.stringify(DEF.quiz));
+  const f = (v,set,ph) => `<input value="${esc(v)}" placeholder="${ph}" oninput="${set}=this.value">`;
+  return `<details class="card"><summary>${t("అడ్మిన్ ఫోన్ నంబర్","Admin phone number")}</summary>${f(draft.admin_phone || "", "draft.admin_phone", "Phone")}</details>
+  <details class="card"><summary>${t("బైబిల్ క్విజ్","Bible quiz")}</summary>${draft.quiz.map((q,i) => `<div class="card">${f(q.q_te,`draft.quiz[${i}].q_te`,t("ప్రశ్న (తెలుగు)","Question (Telugu)"))}${f(q.q_en,`draft.quiz[${i}].q_en`,t("ప్రశ్న (ఇంగ్లీష్)","Question (English)"))}
+  ${[0,1,2,3].map(n => f(q.te[n],`draft.quiz[${i}].te[${n}]`,`${n+1} · ${t("తెలుగు","Telugu")}`) + f(q.en[n],`draft.quiz[${i}].en[${n}]`,`${n+1} · ${t("ఇంగ్లీష్","English")}`)).join("")}
+  <label>${t("సరైన జవాబు","Correct answer")}<select onchange="draft.quiz[${i}].a=+this.value">${[0,1,2,3].map(n => `<option value="${n}" ${q.a === n ? "selected" : ""}>${n+1}</option>`).join("")}</select></label><button onclick="draft.quiz.splice(${i},1);tell('')">${t("తొలగించు","Delete")}</button></div>`).join("")}<button onclick="draft.quiz.push({q_te:'',q_en:'',te:['','','',''],en:['','','',''],a:0});tell('')">+ ${t("కొత్త ప్రశ్న","Add question")}</button></details>` + base;
 };
 render();
 </script>
