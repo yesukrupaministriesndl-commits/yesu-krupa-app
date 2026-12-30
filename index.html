@@ -139,6 +139,7 @@ header{gap:5px}header img{width:40px}header button{padding:5px 8px}h1{font-size:
 .soon{color:var(--gold)}.person img{width:44px;height:44px;border-radius:50%;object-fit:cover;vertical-align:middle}.person small{display:block}
 .opt{display:block;width:100%;margin-top:8px;text-align:left;border:1px solid #8886}.card .opt{background:var(--card);color:var(--text)}.card .opt.right{background:#15803d;color:#fff}.card .opt.wrong{background:#b91c1c;color:#fff}
 #gate{position:fixed;inset:0;z-index:45;background:var(--bg);overflow:auto;padding:24px 16px;text-align:center}#gate[hidden]{display:none}#gate .box-in{max-width:420px;margin:auto}#gate img{width:96px;border-radius:50%;display:block;margin:12px auto}#gate button{margin-top:10px}
+.num{width:80px!important}.ck{width:22px!important;height:22px}.hero-v{position:relative;display:block;width:100%;padding:0;background:none;text-align:left}.hero-v .banner{aspect-ratio:16/9;object-fit:cover}.badge{position:absolute;top:10px;left:10px;background:#dc2626;color:#fff;border-radius:6px;padding:2px 10px}
 </style>
 </head>
 <body>
@@ -221,7 +222,8 @@ async function loadSongs() {
 function pick(s,k){ return lang === "en" && s[k+"_en"] || s[k] || ""; }
 let openId = 0, curId = 0, editing = 0, busy = false, armed = 0;
 const audio = new Audio();
-const ykm = () => list.filter(s => s.section === "ykm");
+const ykm = () => list.filter(s => s.section === "ykm").sort((a,b) => (+a.num || 1e9) - (+b.num || 1e9) || String(a.title).localeCompare(b.title));
+const no = s => esc(s.num || ykm().findIndex(x => x.id === s.id) + 1);
 const byId = id => list.find(s => s.id === id);
 const fmt = n => isFinite(n) ? Math.floor(n/60) + ":" + String(Math.floor(n%60)).padStart(2,"0") : "0:00";
 const icon = () => audio.paused || curId === 0 ? "▶" : "⏸";
@@ -266,8 +268,8 @@ function songView(s) {
   const arrow = (x,c) => `<button ${x ? `onclick="openSong(${x.id})"` : "disabled"}>${c}</button>`;
   return `<button onclick="openSong(0)">← ${t("పాటలు","Songs")}</button>
   <div class="title">${arrow(all[i-1],"‹")}<div class="mid">${s.album ? `<div class="album">${esc(pick(s,"album"))}</div>` : ""}
-  <h2>${i+1}. ${esc(pick(s,"title"))} ${s.audio_url ? `<button onclick="toggle(${s.id})" aria-label="Play">${on ? icon() : "▶"}</button>` : ""}</h2>
-  ${s.author ? `<small>${t("రచన","Lyrics by")}: ${esc(pick(s,"author"))}</small>` : ""}<small class="org">${t("యేసుకృప మినిస్ట్రీస్, నంద్యాల","Yesu Krupa Ministries, Nandyal")}</small></div>${arrow(all[i+1],"›")}</div>
+  <h2>${no(s)}. ${esc(pick(s,"title"))} ${s.audio_url ? `<button onclick="toggle(${s.id})" aria-label="Play">${on ? icon() : "▶"}</button>` : ""}</h2>
+  ${s.author ? `<small>${t("రచన","Lyrics by")}: ${esc(pick(s,"author"))}</small>` : ""}<small class="org">${esc(pick(cfg,"org") || t("యేసుకృప మినిస్ట్రీస్, నంద్యాల","Yesu Krupa Ministries, Nandyal"))}</small></div>${arrow(all[i+1],"›")}</div>
   ${s.audio_url ? `<div class="player"><input id="seek" type="range" max="100" value="${on && audio.duration ? audio.currentTime/audio.duration*100 : 0}" ${on ? "" : "disabled"} oninput="audio.duration && (audio.currentTime=this.value/100*audio.duration)">
   <div class="row"><small id="cur">${fmt(on ? audio.currentTime : 0)}</small><small id="dur">${fmt(on ? audio.duration : 0)}</small></div>
   <div class="ctl"><button onclick="step(-1)">⏮</button><button onclick="skip(-10)">-10</button><button class="big" onclick="toggle(${s.id})">${on ? icon() : "▶"}</button><button onclick="skip(10)">+10</button><button onclick="step(1)">⏭</button></div></div>` : ""}
@@ -614,14 +616,14 @@ toggle = function (id) {
   if (curId !== id && byId(id)?.audio_url) { plays[id] = (plays[id] || 0) + 1; recent = [id, ...recent.filter(x => x !== id)].slice(0,30); keep("plays", plays); keep("recent", recent); }
   listToggle(id);
 };
-const rows = a => a.map(s => `<div class="song-row"><b>${ykm().indexOf(s)+1}</b><img src="${esc(cover(s.album))}" alt="" loading="lazy">
+const rows = a => a.map(s => `<div class="song-row"><b>${no(s)}</b><img src="${esc(cover(s.album))}" alt="" loading="lazy">
   <div onclick="openSong(${s.id})">${esc(pick(s,"title"))}<small class="mute">${esc(pick(s,"author"))}</small></div>
   ${s.audio_url ? `<button class="pl" onclick="toggle(${s.id})">${curId === s.id ? icon() : "▶"}</button>` : `<small class="soon">${t("త్వరలో","Soon")}</small>`}
   <button onclick="like(${s.id})">${liked.includes(s.id) ? "❤️" : "♡"}</button></div>`).join("") || `<div class="card mute">${t("ఇంకా పాటలు లేవు.","No songs yet.")}</div>`;
 const albumCards = () => albums().map((n,i) => `<button class="alb" onclick="go('a${i}')"><img src="${esc(cover(n))}" alt="">${esc(pick(ykm().find(s => s.album === n),"album"))}<small class="mute">${count(ykm().filter(s => s.album === n).length)}</small></button>`).join("");
 function body() {
   const all = ykm(), q = find.toLowerCase();
-  if (q) return rows(all.filter((s,i) => [i+1,s.title,s.title_en,s.album,s.lyrics].join(" ").toLowerCase().includes(q)));
+  if (q) return rows(all.filter((s,i) => [s.num || i+1,s.title,s.title_en,s.album,s.lyrics].join(" ").toLowerCase().includes(q)));
   const h = x => `<h2>${x}</h2>`;
   if (sv === "singers") return h(t("గాయకులు","Singers")) + singers().map(x => `<button class="card item person" onclick="go('s${esc(x.id)}')">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : "🎤"} <span>${sname(x)}<small class="mute">${count(all.filter(s => s.singer === x.id).length)}</small></span></button>`).join("");
   if (sv === "albums") return h(t("ఆల్బమ్స్","Albums")) + `<div class="albgrid">${albumCards()}</div>`;
@@ -634,7 +636,7 @@ function body() {
   const tile = (v,i,c,label) => `<button class="tile" onclick="go('${v}')"><i style="background:${c}33">${i}</i>${label}</button>`;
   return `<div class="tiles">${tile("liked","❤️","#e53935",t("ఇష్టమైన పాటలు","Liked songs"))}${tile("top","📊","#f59e0b",t("ఎక్కువగా విన్నవి","Most played"))}${tile("singers","👥","#14b8a6",t("గాయకులు","Singers"))}${tile("albums","💿","#8b5cf6",t("ఆల్బమ్స్","Albums"))}${tile("off","⬇️","#22c55e",t("డౌన్‌లోడ్స్","Downloads"))}${tile("recent","🕒","#0ea5e9",t("ఇటీవల విన్నవి","Recently played"))}</div>
   ${albums().length ? h(t("ఆల్బమ్స్","Albums")) + `<div class="chips">${albumCards()}</div>` : ""}
-  ${h(t("కొత్త పాటలు","New songs"))}<div class="chips">${[...all].sort((a,b) => b.id-a.id).slice(0,8).map(s => `<button class="alb" onclick="openSong(${s.id})"><i>${all.indexOf(s)+1}</i>${esc(pick(s,"title"))}</button>`).join("")}</div>
+  ${h(t("కొత్త పాటలు","New songs"))}<div class="chips">${[...all].sort((a,b) => b.id-a.id).slice(0,8).map(s => `<button class="alb" onclick="openSong(${s.id})"><i>${no(s)}</i>${esc(pick(s,"title"))}</button>`).join("")}</div>
   ${h(t("యేసుకృప పాటలు","Yesu Krupa songs") + " · " + all.length)}${rows(all)}`;
 }
 tabs[1][3] = () => byId(openId) ? songView(byId(openId)) : `${sv ? `<button onclick="go('')">← ${t("పాటలు","Songs")}</button>` : ""}
@@ -762,6 +764,84 @@ setTimeout(async () => {
   if (!me && !s) showGate();
 }, 2400);
 render();
+</script>
+<script>
+DEF.org = "యేసుకృప మినిస్ట్రీస్, నంద్యాల"; DEF.org_en = "Yesu Krupa Ministries, Nandyal";
+const isAdminPhone = () => !!(me && me.phone && cfg.admin_phone && digits(me.phone) === digits(cfg.admin_phone));
+const uid = p => "YKM" + digits(p).slice(-4);
+if (me && !me.phone) { me = null; keep("me", null); }
+enter = async function () {
+  const phone = digits(val("gp")), pw = document.getElementById("gw").value;
+  if (phone.length !== 10 || pw.length < 6 || (signup && !val("gn"))) return gsay(t("వివరాలు సరిగ్గా రాయండి.","Please fill the details correctly."));
+  if (!db) return gsay(fail());
+  const { data, error } = signup ? await db.rpc("believer_register", { p_name:val("gn"), p_phone:phone, p_pw:pw, p_address:val("ga") }) : await db.rpc("believer_login", { p_phone:phone, p_pw:pw });
+  if (error) return gsay(fail());
+  if (!data) return gsay(signup ? t("ఈ నంబర్ ముందే ఉంది. లాగిన్ అవ్వండి.","Already registered. Please log in.") : t("నంబర్ లేదా పాస్‌వర్డ్ తప్పు.","Wrong number or password."));
+  me = { ...data, phone }; keep("me", me); gate.hidden = true; askAdmin = false; render();
+};
+const believerMore = tabs[5][3];
+tabs[5][3] = () => {
+  if (admin) return believerMore().replace(/YKM\d{4} · ([^<]*)<br>(\d+)/g, (m,n,p) => `${uid(p)} · ${n}<br>${p}`) + (page === "songs" ? manage() : "");
+  if (location.hash === "#admin") askAdmin = true;
+  if (askAdmin) return more();
+  let h = believerMore().replace(/<button class="card item" onclick="askAdmin=true;render\(\)">[^<]*<\/button>/, "");
+  if (me) h = h.replace(/ID: YKM\d+/, "ID: " + uid(me.phone));
+  return h + (isAdminPhone() ? `<button class="card item" onclick="askAdmin=true;render()">🔐 ${t("అడ్మిన్ ప్యానెల్","Admin panel")}</button>` : "");
+};
+let pickSinger = "", note2 = "";
+function manage() {
+  const all = ykm();
+  return `<details class="card"><summary>${t("పాట నంబర్లు (1–500)","Song numbers (1–500)")}</summary>${all.map(s => `<div class="row"><span>${esc(pick(s,"title"))}</span><input class="num" type="number" min="1" max="500" value="${esc(s.num || "")}" onchange="setNum(${s.id},this)"></div>`).join("")}</details>
+  <details class="card" ${pickSinger ? "open" : ""}><summary>${t("గాయకుడికి పాటలు","Songs for a singer")}</summary><select onchange="pickSinger=this.value;note2='';render()"><option value="">${t("గాయకుడిని ఎంచుకోండి","Choose singer")}</option>${singers().map(x => `<option value="${esc(x.id)}" ${x.id === pickSinger ? "selected" : ""}>${sname(x)}</option>`).join("")}</select>
+  ${pickSinger ? all.map(s => `<label class="row"><span>${esc(pick(s,"title"))}</span><input class="ck" type="checkbox" value="${s.id}" ${s.singer === pickSinger ? "checked" : ""}></label>`).join("") + `<button onclick="done()">${t("పూర్తయింది","Done")}</button><p>${note2}</p>` : ""}</details>`;
+}
+async function setNum(id, el) {
+  const n = el.value.trim();
+  if (n && (+n < 1 || +n > 500 || ykm().some(s => s.id !== id && s.num === n))) { el.value = byId(id).num || ""; return alert(t("1–500 మధ్య, వాడని నంబర్ ఇవ్వండి.","Use an unused number from 1 to 500.")); }
+  const { error } = await db.from("songs").update({ num: n }).eq("id", id);
+  if (error) return alert(fail());
+  byId(id).num = n; el.style.borderColor = "#22c55e";
+}
+async function done() {
+  const on = [...document.querySelectorAll(".ck")].filter(c => c.checked).map(c => +c.value);
+  const off = ykm().filter(s => s.singer === pickSinger && !on.includes(s.id)).map(s => s.id);
+  const a = on.length ? await db.from("songs").update({ singer: pickSinger }).in("id", on) : {};
+  const b = off.length ? await db.from("songs").update({ singer: "" }).in("id", off) : {};
+  note2 = a.error || b.error ? fail() : "✅"; await loadSongs();
+}
+let vids = [], vstate = "load", playing = "", shown = 30, vtab = "all";
+const thumb = id => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+const length = d => { const m = d.match(/(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/); return m ? [m[1], m[2] || 0, m[3] || 0].filter(x => x !== undefined).map((x,i) => i ? String(x).padStart(2,"0") : x).join(":") : ""; };
+async function loadVideos() {
+  try { const r = await fetch("/api/youtube"); const j = await r.json(); vids = j.videos || []; vstate = r.ok ? "" : "err"; } catch { vstate = "err"; }
+  if (tab === 0 || tab === 4) render();
+}
+function watch(id) { playing = id; vtab = "all"; tab = 4; if (!audio.paused) audio.pause(); render(); scrollTo(0,0); }
+const player = id => `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><a class="btn" target="_blank" href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}">${t("YouTube లో చూడండి","Watch on YouTube")}</a>`;
+const oldVideos = tabs[4][3];
+tabs[4][3] = () => {
+  if (vstate === "err") return oldVideos();
+  if (vstate) return `<div class="card">${t("వీడియోలు తెస్తున్నాం...","Loading videos...")}</div>`;
+  const live = vids.find(v => v.live === "live"), next = vids.filter(v => v.live === "upcoming").sort((a,b) => a.start.localeCompare(b.start))[0];
+  const head = `<div class="chips"><button class="${vtab==="all"?"sel":""}" onclick="vtab='all';render()">${t("వీడియోలు","Videos")}</button><button class="${vtab==="live"?"sel":""}" onclick="vtab='live';playing='';render()">🔴 ${t("ప్రత్యక్షం","Live")}</button></div>`;
+  if (vtab === "live") return head + (live ? player(live.id) : `<div class="card">${t("ఇప్పుడు లైవ్ లేదు.","No live right now.")}${next ? `<br>${t("తదుపరి","Next")}: ${esc(next.title)}<br>${esc(new Date(next.start).toLocaleString(lang === "te" ? "te-IN" : "en-IN"))}` : ""}</div>`);
+  return head + (playing ? player(playing) : "") + vids.slice(0,shown).map(v => `<button class="card item" onclick="watch('${esc(v.id)}')"><img class="banner" loading="lazy" src="${thumb(v.id)}" alt="">${esc(v.title)}<br><small class="mute">${esc(v.date)} · ${length(v.dur)}</small></button>`).join("") + (vids.length > shown ? `<button onclick="shown+=30;render()">${t("మరిన్ని","More")}</button>` : "");
+};
+const homeOld = tabs[0][3];
+tabs[0][3] = () => {
+  const v = vids.find(x => x.live === "live") || vids.find(x => x.live === "none"), h = homeOld();
+  return v ? h.replace(/<img class="banner"[^>]*>/, () => `<button class="hero-v" onclick="watch('${esc(v.id)}')"><img class="banner" src="${thumb(v.id)}" alt="">${v.live === "live" ? '<b class="badge">LIVE</b>' : ""}<span>${esc(v.title)}</span></button>`) : h;
+};
+fields.num = "num";
+const admin5 = tabs[5][3];
+tabs[5][3] = () => admin5().replace('<input id="nf"', () => `<input id="num" type="number" min="1" max="500" placeholder="${t("పాట నంబర్","Song number")}"><input id="nf"`);
+const set6 = settings;
+settings = function () {
+  const base = set6();
+  draft.org = draft.org || DEF.org; draft.org_en = draft.org_en || DEF.org_en;
+  return `<details class="card"><summary>${t("లిరిక్స్ కింద పేరు","Name shown with lyrics")}</summary>${inp("org","తెలుగు","Telugu")}${inp("org_en","ఇంగ్లీష్","English")}</details>` + base;
+};
+render(); loadVideos(); setInterval(loadVideos, 900000);
 </script>
 </body>
 </html>
