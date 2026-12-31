@@ -165,6 +165,7 @@ nav .on{color:var(--gold);border-top:3px solid var(--gold)}
 .vs{margin:0 0 6px}.vs sup{color:var(--gold)}.vs.copied{background:#eaae1f33}
 .gphoto{padding:0;background:#000}.gphoto img{width:100%;aspect-ratio:1080/1280;object-fit:contain;display:block}.gfull{width:100%;margin-top:10px;border-radius:12px}
 #poster{position:fixed;inset:0;z-index:48;background:var(--bg);overflow:auto;padding:16px;text-align:center}#poster[hidden]{display:none}#poster canvas{display:block;margin:10px auto;max-width:100%;max-height:70vh;border-radius:12px}#poster .chips{justify-content:center}.vs{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.credits{text-align:center;font-size:11px;line-height:1.8;opacity:.6;margin:32px 0 8px}.chips .sel,#poster .sel{background:var(--gold);color:#111}.ptext{text-align:left;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -1170,6 +1171,57 @@ shareVerse = function (el) { if (held) { held = false; return; } share10(el); };
 function todayPoster() { const v = verses[Math.floor(ist()/86400000) % verses.length]; const d = document.createElement("textarea"), plain = s => { d.innerHTML = s; return d.value || s; }; poster(plain(t(v[0],v[2])), plain(t(v[1],v[3]))); }
 const home11 = tabs[0][3];
 tabs[0][3] = () => home11().replace(/<div class="ref">[\s\S]*?<\/div>/, m => m + `<button onclick="todayPoster()">🖼️ ${t("పోస్టర్ చేయండి","Make poster")}</button>`);
+render();
+</script>
+<script>
+const SIZES = { post:[1080,1350], square:[1080,1080], story:[1080,1920] };
+let pfmt = "post", pscale = 1, pphoto = null, pcolor = 0;
+BGS.push(["#3b0764","#be185d"],["#1c1917","#a16207"],["#083344","#0891b2"]);
+const INK = ["#ffffff","#ffd34d","#fde2e4"];
+draw = async function () {
+  const c = document.getElementById("pc"), [W,H] = SIZES[pfmt]; c.width = W; c.height = H;
+  const x = c.getContext("2d"), [text, ref] = pverse;
+  const font = s => `700 ${s}px "Noto Serif Telugu","Noto Serif",serif`;
+  try { await document.fonts.load(font(60), text + ref); } catch {}
+  if (pphoto) {
+    const r = Math.max(W / pphoto.width, H / pphoto.height), w = pphoto.width * r, h = pphoto.height * r;
+    x.drawImage(pphoto, (W-w)/2, (H-h)/2, w, h); x.fillStyle = "#0009"; x.fillRect(0,0,W,H);
+  } else {
+    const g = x.createLinearGradient(0,0,W,H); g.addColorStop(0,BGS[pbg][0]); g.addColorStop(1,BGS[pbg][1]);
+    x.fillStyle = g; x.fillRect(0,0,W,H);
+  }
+  x.strokeStyle = "#eaae1f"; x.lineWidth = 5; x.strokeRect(34,34,W-68,H-68);
+  const logo = await loadImg(cfg.logo);
+  if (logo) { x.save(); x.beginPath(); x.arc(W/2,160,88,0,7); x.fillStyle = "#fff"; x.fill(); x.clip(); x.drawImage(logo,W/2-80,80,160,160); x.restore(); }
+  x.textAlign = "center"; x.fillStyle = "#eaae1f"; x.font = font(36); x.fillText("✝  " + t("దేవుని వాక్యం","WORD OF GOD"), W/2, 312);
+  const room = H - 600; let size = Math.round(70 * pscale), rows;
+  x.font = font(size); rows = lines(x, text, W-190);
+  while (rows.length * size * 1.75 > room && size > 26) { size -= 3; x.font = font(size); rows = lines(x, text, W-190); }
+  const lh = size * 1.75; let y = 350 + room/2 - rows.length * lh / 2 + size;
+  x.fillStyle = INK[pcolor]; x.shadowColor = "#0008"; x.shadowBlur = 8;
+  for (const r of rows) { x.fillText(r, W/2, y); y += lh; }
+  x.shadowBlur = 0; x.fillStyle = "#ffd34d"; x.font = font(42); x.fillText("— " + ref, W/2, y + 16);
+  x.fillStyle = "#fff"; x.font = font(34); x.fillText(cfg["name_" + lang] || cfg.name_te, W/2, H-75, W-140);
+};
+const verseText = () => `${pverse[0]}\n— ${pverse[1]}`;
+async function copyVerse(b) { try { await navigator.clipboard.writeText(verseText()); b.textContent = "✓"; } catch {} }
+async function textShare() { try { navigator.share ? await navigator.share({ text: verseText() }) : await navigator.clipboard.writeText(verseText()); } catch {} }
+async function pickPhoto(f) { if (!f) return; try { pphoto = await createImageBitmap(f); } catch { pphoto = null; } draw(); }
+function setFmt(f) { pfmt = f; document.querySelectorAll("#poster .fmt").forEach(b => b.classList.toggle("sel", b.dataset.f === f)); draw(); }
+poster = function (text, ref) {
+  pverse = [text, ref]; pphoto = null; pscale = 1; pbox.hidden = false;
+  const fmt = (f,l) => `<button class="fmt ${pfmt === f ? "sel" : ""}" data-f="${f}" onclick="setFmt('${f}')">${l}</button>`;
+  pbox.innerHTML = `<button onclick="pbox.hidden=true">✕ ${t("మూసేయండి","Close")}</button>
+  <div class="chips">${fmt("post",t("ఇన్‌స్టా పోస్ట్","Insta post"))}${fmt("square",t("చతురస్రం","Square"))}${fmt("story",t("స్టేటస్","Status"))}</div>
+  <canvas id="pc"></canvas>
+  <div class="chips"><button onclick="pphoto=null;pbg=(pbg+1)%BGS.length;draw()">🎨 ${t("బ్యాక్‌గ్రౌండ్","Background")}</button><button onclick="pcolor=(pcolor+1)%INK.length;draw()">✒️ ${t("అక్షరాల రంగు","Text colour")}</button><button onclick="pscale=Math.max(.6,pscale-.1);draw()">A−</button><button onclick="pscale=Math.min(1.5,pscale+.1);draw()">A+</button></div>
+  <label class="btn">📷 ${t("మీ ఫోటో","Your photo")}<input type="file" accept="image/*" hidden onchange="pickPhoto(this.files[0])"></label>
+  <div class="chips"><button onclick="sendPoster()">📤 ${t("పోస్టర్ షేర్","Share poster")}</button><button onclick="savePoster()">⬇ ${t("సేవ్","Save")}</button></div>
+  <div class="card ptext">${esc(text)}<br><b>— ${esc(ref)}</b><br><button onclick="textShare()">${t("టెక్స్ట్ షేర్","Share text")}</button> <button onclick="copyVerse(this)">${t("కాపీ","Copy")}</button></div>`;
+  draw();
+};
+const more12 = tabs[5][3];
+tabs[5][3] = () => more12() + `<footer class="credits">App Built By<br><b>@ykmproductions</b><br>© Yesu Krupa Ministries, Nandyal<br>All Rights Reserved - 2027</footer>`;
 render();
 </script>
 </body>
