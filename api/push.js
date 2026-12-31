@@ -3,7 +3,7 @@ const URL_ = "https://xpuscchljkbcmfmulyeg.supabase.co/rest/v1/";
 const PUB = "sb_publishable_l-Nvv017Uw-rzBl-0QkdtA_iroWJZtw";
 const MEETS = [[0,"06:00","మొదటి ఆరాధన","1st Service"],[0,"10:00","రెండవ ఆరాధన","2nd Service"],[0,"18:00","మూడవ ఆరాధన","3rd Service"],[3,"10:00","స్త్రీల ప్రార్థన","Women's Prayer"],[5,"10:00","ఉపవాస ప్రార్థన","Fasting Prayer"],[6,"18:00","యవ్వనస్థుల కూడిక","Youth Meet"]].map(([day,time,te,en]) => ({ day, time, te, en }));
 
-export default async function handler(req, res) {
+  module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
   const secret = process.env.SUPABASE_SECRET_KEY;
   const db = (path, opt = {}) => fetch(URL_ + path, { ...opt, headers: { apikey: secret, ...opt.headers } });
