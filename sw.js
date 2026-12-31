@@ -10,3 +10,8 @@ self.addEventListener("fetch", e => {
     return r;
   }).catch(() => caches.match(e.request).then(r => r || Response.error())));
 });
+self.addEventListener("push", e => {
+  const d = e.data ? e.data.json() : {};
+  e.waitUntil(self.registration.showNotification(d.title || "Yesu Krupa", { body: d.body || "", icon: "/icon-192.png", badge: "/icon-192.png" }));
+});
+self.addEventListener("notificationclick", e => { e.notification.close(); e.waitUntil(clients.openWindow("/")); });

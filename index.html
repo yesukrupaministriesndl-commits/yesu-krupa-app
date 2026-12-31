@@ -909,5 +909,52 @@ enter = async function () {
 gate.addEventListener?.("keydown", e => { if (e.key === "Enter") enter(); });
 render();
 </script>
+<script>
+const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const bytes = s => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0));
+async function subscribe() {
+  if (!db || !cfg.vapid_public || !window.Notification || Notification.permission !== "granted" || !navigator.serviceWorker) return false;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:bytes(cfg.vapid_public) });
+    return !(await db.rpc("save_sub", { p_sub: sub.toJSON(), p_lang: lang })).error;
+  } catch { return false; }
+}
+async function notifyOn(b) {
+  if (!window.Notification) return b.textContent = t("ఈ ఫోన్‌లో కుదరదు.","Not supported on this phone.");
+  await Notification.requestPermission();
+  b.textContent = await subscribe() ? t("ఆన్ అయింది ✅","Turned on ✅") : t("ఆన్ కాలేదు.","Could not turn on.");
+}
+const popYes8 = popYes;
+popYes = async function () { await popYes8(); subscribe(); };
+const extra8 = extra;
+extra = function () { extra8(); if (sheetKind === "bell") sheet.innerHTML += ` <button onclick="notifyOn(this)">🔔 ${t("నోటిఫికేషన్లు ఆన్ చేయండి","Turn on notifications")}</button>`; };
+let keys = "";
+async function makeKeys() {
+  const k = await crypto.subtle.generateKey({ name:"ECDSA", namedCurve:"P-256" }, true, ["sign","verify"]);
+  draft.vapid_public = b64(await crypto.subtle.exportKey("raw", k.publicKey));
+  keys = (await crypto.subtle.exportKey("jwk", k.privateKey)).d; tell("");
+}
+async function sendPush(b) {
+  const title = val("ptitle"), body = val("pbody");
+  if (!title) return;
+  b.textContent = t("పంపుతున్నాం...","Sending...");
+  try {
+    const { data:{ session } } = await db.auth.getSession();
+    const r = await fetch("/api/push", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer " + session.access_token }, body:JSON.stringify({ title, body }) });
+    const j = await r.json();
+    b.textContent = r.ok ? t("పంపాం: ","Sent: ") + j.sent : t("పంపలేదు: ","Not sent: ") + r.status;
+  } catch { b.textContent = fail(); }
+}
+const set8 = settings;
+settings = function () {
+  const base = set8();
+  return `<details class="card" ${keys ? "open" : ""}><summary>${t("నోటిఫికేషన్లు","Notifications")}</summary>
+  <input id="ptitle" placeholder="${t("శీర్షిక","Title")}"><textarea id="pbody" rows="3" placeholder="${t("సందేశం","Message")}"></textarea><button onclick="sendPush(this)">${t("అందరికీ పంపండి","Send to everyone")}</button><hr>
+  ${draft.vapid_public ? "" : `<button onclick="makeKeys()">${t("కీలు తయారు చేయండి","Create keys")}</button>`}
+  ${keys ? `<p>VAPID_PRIVATE_KEY</p><textarea rows="2" readonly>${esc(keys)}</textarea><p class="mute">${t("దీన్ని Vercel లో పెట్టి, సేవ్ నొక్కండి. ఎవరికీ పంపకండి.","Put this in Vercel, then tap Save. Do not share it.")}</p>` : ""}</details>` + base;
+};
+setTimeout(subscribe, 4000);
+</script>
 </body>
 </html>
