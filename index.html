@@ -168,6 +168,12 @@ nav .on{color:var(--gold);border-top:3px solid var(--gold)}
 .credits{text-align:center;font-size:11px;line-height:1.8;opacity:.6;margin:32px 0 8px}.chips .sel,#poster .sel{background:var(--gold);color:#111}.ptext{text-align:left;white-space:pre-wrap}
 #langscreen{position:fixed;inset:0;z-index:49;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}#langscreen[hidden]{display:none}#langscreen img{width:120px;border-radius:50%}#langscreen button{width:100%;max-width:320px;padding:16px;font-size:20px;border:2px solid var(--gold)}
 #ann{position:fixed;inset:0;z-index:44;background:#000b;display:flex;align-items:center;padding:16px;overflow:auto}#ann[hidden]{display:none}#ann .card{width:100%;max-width:420px;margin:auto;text-align:center}
+#np{position:fixed;inset:0;z-index:30;background:#111015;color:#f4f1f8;overflow:auto;padding:16px 20px}#np[hidden]{display:none}.np-in{max-width:440px;margin:auto}.np-in button{background:none;color:inherit;font-size:22px}.np-in small{display:block;font-size:12px}
+.art{width:100%;max-height:44vh;aspect-ratio:1;object-fit:cover;border-radius:56px;display:block;margin:12px auto}.np-in input[type=range]{width:100%;padding:0;border:0;accent-color:var(--gold)}.np-in .ctl{justify-content:space-around;margin:8px 0}.np-in .ctl .big{background:var(--gold);color:#111;box-shadow:0 8px 24px #eaae1f44}
+.profile{display:flex;gap:14px;align-items:center;background:#1c0b30;color:#fff;border-radius:18px;padding:18px}.profile label{position:relative}.profile img,.profile span{width:84px;height:84px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#5b1a8b;font-size:34px;border:3px solid #998}.profile i{position:absolute;right:0;bottom:0;font-style:normal}.profile h2{margin:0}.pid{background:#fff3;border-radius:6px;padding:2px 8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}.stats button{border:1px solid #3a2d52;padding:12px 4px}.stats b{display:block;color:var(--gold);font-size:22px}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.vcard{position:relative;border:1px solid #3a2d52;border-radius:16px;overflow:hidden;background:var(--card)}.vcard>button{display:block;width:100%;padding:0 0 8px;text-align:left;background:none;border-radius:0}.vcard img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}.vcard i{position:absolute;top:22%;left:50%;transform:translateX(-50%);width:40px;height:40px;border-radius:50%;background:#eaae1fcc;color:#111;display:grid;place-items:center;font-style:normal}.vcard b,.vcard small{display:block;padding:4px 8px 0;font-size:13px;line-height:1.5;max-height:44px;overflow:hidden}.vcard .fav{position:absolute;top:2px;right:2px;width:auto;padding:4px 8px;color:#fff}
+.livecard{border-color:#dc2626}.pre{white-space:pre-wrap;font-size:13px}
 </style>
 </head>
 <body>
@@ -1312,6 +1318,99 @@ settings = function () {
   <details class="card"><summary>${t("నిఘంటువు పదాలు","Dictionary words")} +${draft.dict.length}</summary>${draft.dict.map((w,i) => { const k = `draft.dict[${i}]`; return `<div class="card">${f(k+".te",w.te,"పదం (తెలుగు)","Word (Telugu)")}${f(k+".en",w.en,"పదం (ఇంగ్లీష్)","Word (English)")}${f(k+".mte",w.mte,"అర్థం (తెలుగు)","Meaning (Telugu)")}${f(k+".men",w.men,"అర్థం (ఇంగ్లీష్)","Meaning (English)")}<button onclick="draft.dict.splice(${i},1);tell('')">${t("తొలగించు","Delete")}</button></div>`; }).join("")}<button onclick="draft.dict.push({te:'',en:'',mte:'',men:''});tell('')">+ ${t("కొత్త పదం","Add word")}</button></details>` + base;
 };
 setTimeout(showAnn, 3000);
+render();
+</script>
+<script>
+const np = document.createElement("div"); np.id = "np"; np.hidden = true; document.body.append(np);
+let sleepT = 0, sleepMin = 0;
+function drawNP() {
+  const s = byId(curId); if (np.hidden || !s) return;
+  const b = (label,act,cls="") => `<button class="${cls}" onclick="${act}">${label}</button>`;
+  np.innerHTML = `<div class="np-in"><div class="row">${b("⌄","np.hidden=true")}<small class="mute">${t("ఇప్పుడు ప్లే అవుతోంది","NOW PLAYING")}</small><span></span></div>
+  <img class="art" src="${esc(cover(s.album))}" alt="">
+  <div class="row"><div><h2>${esc(pick(s,"title"))}</h2><small class="mute">${esc([pick(s,"author"),pick(s,"album")].filter(Boolean).join(" • "))}</small></div>${b(liked.includes(s.id) ? "❤️" : "♡",`like(${s.id});drawNP()`)}</div>
+  <input id="npseek" type="range" max="100" value="0" oninput="audio.duration&&(audio.currentTime=this.value/100*audio.duration)"><div class="row"><small id="npcur">0:00</small><small id="npdur">0:00</small></div>
+  <div class="ctl">${b("⏮","step(-1)")}${b("↺10","skip(-10)")}${b(icon(),`toggle(${s.id})`,"big")}${b("10↻","skip(10)")}${b("⏭","step(1)")}</div>
+  <div class="row">🔈<input type="range" max="1" step="0.05" value="${audio.volume ?? 1}" oninput="audio.volume=+this.value">🔊</div>
+  <div class="ctl">${b("📤<small>"+t("షేర్","Share")+"</small>","shareApp(pick(byId(curId),'title'))")}${b("Aa<small>"+t("లిరిక్స్","Lyrics")+"</small>",`np.hidden=true;tab=1;openSong(${s.id})`)}${b("⏲<small>"+(sleepMin ? sleepMin+" min" : t("స్లీప్","Sleep"))+"</small>","sleepNext()")}</div></div>`;
+  npTick();
+}
+function npTick() {
+  const r = document.getElementById("npseek"); if (np.hidden || !r) return;
+  r.value = audio.duration ? audio.currentTime / audio.duration * 100 : 0;
+  document.getElementById("npcur").textContent = fmt(audio.currentTime); document.getElementById("npdur").textContent = fmt(audio.duration);
+}
+audio.addEventListener?.("timeupdate", npTick);
+function openNP() { np.hidden = false; drawNP(); }
+function sleepNext() { sleepMin = { 0:15, 15:30, 30:60, 60:0 }[sleepMin]; clearTimeout(sleepT); if (sleepMin) sleepT = setTimeout(() => { audio.pause(); sleepMin = 0; }, sleepMin*60000); drawNP(); }
+async function shareApp(title) {
+  const data = { title:"Yesu Krupa Ministries", text:(title ? title + " — " : "") + "Yesu Krupa Ministries, Nandyal", url:location.origin };
+  try { navigator.share ? await navigator.share(data) : await navigator.clipboard.writeText(data.url); } catch {}
+}
+const npToggle = toggle;
+toggle = function (id) { const fresh = curId !== id; npToggle(id); if (fresh && byId(id)?.audio_url) openNP(); else drawNP(); };
+const npExtra = extra;
+extra = function () { npExtra(); const el = mini.querySelector?.("span"); if (el) el.onclick = openNP; drawNP(); };
+
+async function setPhoto(f) {
+  if (!f) return;
+  const blob = await shrink(f, 300), rd = new FileReader();
+  rd.onload = () => { keep("photo", rd.result); render(); }; rd.readAsDataURL(blob);
+}
+const more14 = tabs[5][3];
+tabs[5][3] = () => {
+  const h = more14();
+  if (admin || askAdmin || mv || !me) return h;
+  const photo = store("photo","");
+  const stat = (n,label,v) => `<button onclick="tab=1;go('${v}')"><b>${n}</b><small>${label}</small></button>`;
+  const profile = `<div class="profile"><label>${photo ? `<img src="${esc(photo)}" alt="">` : `<span>${esc(me.name.slice(0,1))}</span>`}<i>📷</i><input type="file" accept="image/*" hidden onchange="setPhoto(this.files[0])"></label><div><small>🙏 ${t("వందనాలు","Hello")}</small><h2>${esc(me.name)}</h2><small class="pid">ID: ${uid(me.phone)}</small></div></div>
+  <div class="stats">${stat(liked.length,t("ఇష్టమైనవి","Liked"),"liked")}${stat(recent.length,t("హిస్టరీ","History"),"recent")}${stat(Object.keys(blobs).length,t("ఆఫ్‌లైన్","Offline"),"off")}</div>
+  <button class="card item" onclick="shareApp()">📲 ${t("యాప్‌ను షేర్ చేయండి","Share this app")}</button>`;
+  return h.replace(/<div class="card verse">[\s\S]*?<\/div>/, () => profile);
+};
+
+let vfav = store("vfav",[]), vall = "";
+function favV(id) { vfav = vfav.includes(id) ? vfav.filter(x => x !== id) : [...vfav,id]; keep("vfav",vfav); render(); }
+const vcard = v => `<div class="vcard"><button onclick="watch('${esc(v.id)}')"><img src="${thumb(v.id)}" alt="" loading="lazy"><i>▶</i><b>${esc(v.title)}</b><small class="mute">${esc(v.date)} · ${length(v.dur)}</small></button><button class="fav" onclick="favV('${esc(v.id)}')">${vfav.includes(v.id) ? "❤️" : "♡"}</button></div>`;
+const videos14 = tabs[4][3];
+tabs[4][3] = () => {
+  if (vstate) return videos14();
+  const live = vids.find(v => v.live === "live");
+  const groups = { new:[t("కొత్త వీడియోలు","Latest videos"), vids], song:[t("కొత్త పాటలు","Latest songs"), vids.filter(v => /song|పాట|గీత/i.test(v.title))], msg:[t("కొత్త సందేశాలు","Latest sermons"), vids.filter(v => /sunday|sermon|message|service|ఆరాధన|వాక్య|సందేశ/i.test(v.title))], fav:[t("ఇష్టమైనవి","Favourites"), vids.filter(v => vfav.includes(v.id))] };
+  if (vall) { const [name,list] = groups[vall]; return `<button onclick="vall='';render()">← ${t("వెనక్కి","Back")}</button><h2>${name}</h2><div class="vgrid">${list.slice(0,shown).map(vcard).join("")}</div>${list.length > shown ? `<button onclick="shown+=30;render()">${t("మరిన్ని","More")}</button>` : ""}`; }
+  return (playing ? player(playing) : "") + (live && playing !== live.id ? `<button class="card item livecard" onclick="watch('${esc(live.id)}')">🔴 <b>${t("ప్రత్యక్ష ప్రసారం","Live now")}</b><br>${esc(live.title)}</button>` : "")
+    + Object.entries(groups).filter(([,g]) => g[1].length).map(([k,g]) => `<div class="sec"><h2>${g[0]}</h2><button onclick="vall='${k}';shown=30;render()">${t("అన్నీ","See all")} ›</button></div><div class="vgrid">${g[1].slice(0,k === "new" ? 4 : 2).map(vcard).join("")}</div>`).join("")
+    + (live ? "" : `<div class="card livecard">▶ <b>${t("లైవ్ స్ట్రీమ్","Live stream")}</b><br><small class="mute">${t("ఇప్పుడు లైవ్ లేదు","Not live now")}</small></div>`);
+};
+const watch14 = watch;
+watch = function (id) { vall = ""; watch14(id); };
+
+async function pushCheck(out) {
+  const log = [], say2 = (ok,te,en) => { log.push((ok ? "✅ " : "❌ ") + t(te,en)); out.textContent = log.join("\n"); return ok; };
+  if (!say2(!!(window.Notification && navigator.serviceWorker && window.PushManager),"ఫోన్ సపోర్ట్","Phone support")) return;
+  await Notification.requestPermission();
+  if (!say2(Notification.permission === "granted","అనుమతి (ఫోన్ సెట్టింగ్స్‌లో Allow చేయండి)","Permission (allow it in phone settings)")) return;
+  if (!say2(!!cfg.vapid_public,"అడ్మిన్ కీ సేవ్ అయింది","Admin key saved")) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe();
+    sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:bytes(cfg.vapid_public) });
+    say2(true,"ఫోన్ నమోదు","Phone registered");
+    const { error } = await db.rpc("save_sub", { p_sub:sub.toJSON(), p_lang:lang });
+    say2(!error,"డేటాబేస్‌లో సేవ్","Saved in database"); if (error) out.textContent += "\n" + error.message;
+  } catch (e) { say2(false,"ఫోన్ నమోదు","Phone registration"); out.textContent += "\n" + e.message; }
+}
+sendPush = async function (b) {
+  const title = val("ptitle"), body = val("pbody"); if (!title) return;
+  b.textContent = "...";
+  try {
+    const { data:{ session } } = await db.auth.getSession();
+    const r = await fetch("/api/push", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer " + session.access_token }, body:JSON.stringify({ title, body }) });
+    const text = await r.text(); b.textContent = r.status + " · " + text.slice(0,160);
+  } catch (e) { b.textContent = e.message; }
+};
+const bell14 = extra;
+extra = function () { bell14(); if (sheetKind === "bell") sheet.innerHTML += `<button onclick="pushCheck(this.nextElementSibling)">🔍 ${t("నోటిఫికేషన్ చెక్","Check notifications")}</button><pre class="pre"></pre>`; };
 render();
 </script>
 </body>
