@@ -1,10 +1,10 @@
-import webpush from "web-push";
+const webpush = require("web-push");
 
 const URL = "https://xpuscchljkbmcfmulyeg.supabase.co/rest/v1/";
 const PUB = "sb_publishable_1-Nvv017Uw-rzb1-OQKdtA_iroWJZtw";
 const MEETS = [["0", "06:00", "మొదటి ఆరాధన", "1st Service"], ["0", "10:00", "రెండు ఆరాధన", "2nd Service"], ["0", "18:00", "మూడు ఆరాధన", "3rd Service"]];
 
-export default async function handler(req, res) {
+module.exports = async function(req, res) {
   if (req.method !== "POST") return res.status(405).end();
   const secret = process.env.SUPABASE_SECRET_KEY;
   const db = (path, opt = {}) => fetch(URL + path, { ...opt, headers: { apikey: secret, ...opt.headers } }).then(r => r.ok ? r.json() : []);
@@ -56,4 +56,4 @@ export default async function handler(req, res) {
   }
 
   res.json({ sent });
-}
+};
