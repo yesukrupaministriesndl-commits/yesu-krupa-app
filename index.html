@@ -166,6 +166,7 @@ nav .on{color:var(--gold);border-top:3px solid var(--gold)}
 .gphoto{padding:0;background:#000}.gphoto img{width:100%;aspect-ratio:1080/1280;object-fit:contain;display:block}.gfull{width:100%;margin-top:10px;border-radius:12px}
 #poster{position:fixed;inset:0;z-index:48;background:var(--bg);overflow:auto;padding:16px;text-align:center}#poster[hidden]{display:none}#poster canvas{display:block;margin:10px auto;max-width:100%;max-height:70vh;border-radius:12px}#poster .chips{justify-content:center}.vs{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .credits{text-align:center;font-size:11px;line-height:1.8;opacity:.6;margin:32px 0 8px}.chips .sel,#poster .sel{background:var(--gold);color:#111}.ptext{text-align:left;white-space:pre-wrap}
+#langscreen{position:fixed;inset:0;z-index:49;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}#langscreen[hidden]{display:none}#langscreen img{width:120px;border-radius:50%}#langscreen button{width:100%;max-width:320px;padding:16px;font-size:20px;border:2px solid var(--gold)}
 </style>
 </head>
 <body>
@@ -741,7 +742,7 @@ let signup = false;
 const field = (id,type,te,en) => `<input id="${id}" type="${type}" placeholder="${t(te,en)}">`;
 function showGate() {
   gate.hidden = false;
-  gate.innerHTML = `<div class="box-in"><button onclick="lang=lang==='te'?'en':'te';render();showGate()">${t("EN","తె")}</button>
+  gate.innerHTML = `<div class="box-in"><button onclick="setLang(t('en','te'))">${t("EN","తె")}</button>
   <img src="${esc(cfg.logo)}" alt=""><h2>${t("విశ్వాసి లాగిన్","Believers Login")}</h2>
   ${signup ? field("gn","text","పేరు","Name") : ""}${field("gp","tel","ఫోన్ నంబర్","Phone number")}${field("gw","password","పాస్‌వర్డ్ (కనీసం 6)","Password (min 6)")}${signup ? field("ga","text","చిరునామా (ఐచ్ఛికం)","Address (optional)") : ""}
   <button class="save" onclick="enter()">${signup ? t("నమోదు","Sign up") : t("లాగిన్","Log in")}</button>
@@ -1222,6 +1223,24 @@ poster = function (text, ref) {
 };
 const more12 = tabs[5][3];
 tabs[5][3] = () => more12() + `<footer class="credits">App Built By<br><b>@ykmproductions</b><br>© Yesu Krupa Ministries, Nandyal<br>All Rights Reserved - 2027</footer>`;
+render();
+</script>
+<script>
+function setLang(l) {
+  lang = l;
+  try { localStorage.lang = l; localStorage.langChosen = "1"; } catch {}
+  render();
+  if (!gate.hidden) showGate();
+  subscribe();
+}
+const langScreen = document.createElement("div"); langScreen.id = "langscreen"; langScreen.hidden = true; document.body.append(langScreen);
+let chosen = false;
+try { chosen = !!localStorage.langChosen; } catch {}
+if (!chosen) {
+  langScreen.hidden = false;
+  langScreen.innerHTML = `<img src="${esc(cfg.logo)}" alt=""><h2>భాష ఎంచుకోండి<br>Choose your language</h2><button onclick="chooseLang('te')">తెలుగు</button><button onclick="chooseLang('en')">English</button>`;
+}
+function chooseLang(l) { langScreen.hidden = true; setLang(l); }
 render();
 </script>
 </body>
