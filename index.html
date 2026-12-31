@@ -163,6 +163,7 @@ h2{font-size:16px;letter-spacing:.5px}
 nav{background:#0f0c15;border-top:2px solid #7a5b14}nav button{color:var(--mute)}nav button span{height:30px;display:grid;place-items:center}
 nav .on{color:var(--gold);border-top:3px solid var(--gold)}
 .vs{margin:0 0 6px}.vs sup{color:var(--gold)}.vs.copied{background:#eaae1f33}
+.gphoto{padding:0;background:#000}.gphoto img{width:100%;aspect-ratio:1080/1280;object-fit:contain;display:block}.gfull{width:100%;margin-top:10px;border-radius:12px}
 </style>
 </head>
 <body>
@@ -1068,6 +1069,46 @@ tabs[2][3] = () => {
   <h2>${esc(b.commonName || b.name)} ${bib.num}</h2><div class="lyrics">${content.map(c => c.type === "heading" ? `<h2>${esc(words(c.content))}</h2>` : c.type === "verse" ? `<p class="vs" data-n="${c.number}" data-text="${esc(words(c.content))}" onclick="shareVerse(this)"><sup>${c.number}</sup> ${esc(words(c.content))}</p>` : "").join("")}</div>${nav}
   <p class="mute"><small>${lang === "te" ? "ఇండియన్ రివైజ్డ్ వెర్షన్ © 2017, 2019 Bridge Connectivity Solutions · CC BY-SA 4.0" : "King James Version / public domain text"}</small></p>`;
 };
+render();
+</script>
+<script>
+let gCat = -1, gPic = "";
+const gList = c => c.gallery || (c.photos?.length ? [{ te:"ఫోటోలు", en:"Photos", photos:c.photos }] : []);
+const gName = g => esc(lang === "en" && g.en || g.te);
+function gOpen(i) { gCat = i; gPic = ""; render(); scrollTo(0,0); }
+tabs[6][3] = () => {
+  const all = gList(cfg), g = all[gCat];
+  if (gPic) return `<button onclick="gPic='';render()">← ${t("వెనక్కి","Back")}</button><img class="gfull" src="${esc(gPic)}" alt="">`;
+  if (g) return `<button onclick="gOpen(-1)">← ${t("గ్యాలరీ","Gallery")}</button><h2>${gName(g)}</h2><div class="albgrid">${g.photos.map((u,i) => `<button class="gphoto" onclick="gPic=gList(cfg)[${gCat}].photos[${i}];render()"><img src="${esc(u)}" loading="lazy" alt=""></button>`).join("")}</div>${g.photos.length ? "" : `<div class="card mute">${t("ఇంకా ఫోటోలు లేవు.","No photos yet.")}</div>`}`;
+  return `<h2>${t("గ్యాలరీ","Gallery")}</h2><div class="albgrid">${all.map((x,i) => `<button class="alb" onclick="gOpen(${i})"><img src="${esc(x.photos[0] || cfg.logo)}" loading="lazy" alt="">${gName(x)}<small class="mute">${x.photos.length} ${t("ఫోటోలు","photos")}</small></button>`).join("")}</div>${all.length ? "" : `<div class="card mute">${t("ఇంకా ఫోటోలు లేవు.","No photos yet.")}</div>`}`;
+};
+let gOpenAdmin = -1;
+const gSync = () => { draft.photos = draft.gallery.flatMap(g => g.photos); };
+async function gUpload(i, files) {
+  let done = 0;
+  try {
+    for (const f of files) {
+      tell(t("అప్‌లోడ్ అవుతోంది... ","Uploading... ") + (done+1) + "/" + files.length);
+      const path = Date.now() + "-" + Math.random().toString(36).slice(2,7) + ".jpg";
+      const { error } = await db.storage.from("media").upload(path, await shrink(f, 1280), { contentType:"image/jpeg" });
+      if (error) throw error;
+      draft.gallery[i].photos.push(db.storage.from("media").getPublicUrl(path).data.publicUrl); done++;
+    }
+    gSync(); tell(t("ఫోటోలు వచ్చాయి. సేవ్ నొక్కండి.","Photos added. Tap Save."));
+  } catch { gSync(); tell(done + " ✅ · " + t("మిగతావి అప్‌లోడ్ కాలేదు.","the rest failed.")); }
+}
+const set10 = settings;
+settings = function () {
+  const base = set10().replace(/<details class="card"><summary>(గ్యాలరీ|Gallery)<\/summary>[\s\S]*?<\/details>/, "");
+  draft.gallery = draft.gallery || JSON.parse(JSON.stringify(gList(draft)));
+  return `<details class="card" ${gOpenAdmin >= 0 ? "open" : ""}><summary>${t("గ్యాలరీ విభాగాలు","Gallery categories")} · ${draft.gallery.length}/20</summary>${draft.gallery.map((g,i) => `<div class="card">
+  <input value="${esc(g.te)}" placeholder="${t("పేరు (తెలుగు)","Name (Telugu)")}" oninput="draft.gallery[${i}].te=this.value"><input value="${esc(g.en)}" placeholder="${t("పేరు (ఇంగ్లీష్)","Name (English)")}" oninput="draft.gallery[${i}].en=this.value">
+  <input type="file" accept="image/*" multiple onchange="gOpenAdmin=${i};gUpload(${i},[...this.files])">
+  <div class="chips">${g.photos.map((u,n) => `<span><img src="${esc(u)}" width="70" alt=""><br><button onclick="gOpenAdmin=${i};draft.gallery[${i}].photos.splice(${n},1);gSync();tell('')">✕</button></span>`).join("")}</div>
+  <button onclick="if(this.dataset.sure){gOpenAdmin=0;draft.gallery.splice(${i},1);gSync();tell('')}else{this.dataset.sure=1;this.textContent=t('మళ్లీ నొక్కండి','Tap again')}">${t("విభాగం తొలగించు","Delete category")}</button></div>`).join("")}
+  ${draft.gallery.length < 20 ? `<button onclick="gOpenAdmin=0;draft.gallery.push({te:'',en:'',photos:[]});tell('')">+ ${t("కొత్త విభాగం","New category")}</button>` : ""}</details>` + base;
+};
+document.getElementById("nav").addEventListener?.("click", () => { gCat = -1; gPic = ""; });
 render();
 </script>
 </body>
