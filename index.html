@@ -162,6 +162,7 @@ h2{font-size:16px;letter-spacing:.5px}
 .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.act{display:grid;justify-items:center;gap:4px;padding:14px 4px;border:1px solid #6b5420;border-radius:16px;color:var(--gold);text-decoration:none;font-size:13px;text-align:center}
 nav{background:#0f0c15;border-top:2px solid #7a5b14}nav button{color:var(--mute)}nav button span{height:30px;display:grid;place-items:center}
 nav .on{color:var(--gold);border-top:3px solid var(--gold)}
+.vs{margin:0 0 6px}.vs sup{color:var(--gold)}.vs.copied{background:#eaae1f33}
 </style>
 </head>
 <body>
@@ -1007,6 +1008,66 @@ tabs[5][3] = () => {
 const set9 = settings;
 settings = function () { const base = set9(); draft.phone = draft.phone || DEF.phone; return `<details class="card"><summary>${t("కాంటాక్ట్ నంబర్","Contact number")}</summary>${inp("phone","ఫోన్ / వాట్సాప్","Phone / WhatsApp")}</details>` + base; };
 cfg.phone = cfg.phone || DEF.phone;
+render();
+</script>
+<script>
+const BAPI = "https://bible.helloao.org/api/";
+const bib = { te:null, en:null, books:{}, ch:{}, book:store("bbook","JHN"), num:store("bnum",3), err:false, busy:false };
+const getJson = async u => { const r = await fetch(BAPI + u); if (!r.ok) throw new Error(r.status); return r.json(); };
+async function loadBible() {
+  if (bib.busy) return;
+  bib.busy = true; bib.err = false;
+  try {
+    if (!bib.te) {
+      const saved = store("btr", null);
+      if (saved) Object.assign(bib, saved);
+      else {
+        const all = (await getJson("available_translations.json")).translations;
+        const te = all.filter(x => x.language === "tel");
+        bib.te = (te.find(x => /irv|revised/i.test(x.id + x.englishName)) || te[0]).id;
+        const en = all.filter(x => x.language === "eng");
+        bib.en = (en.find(x => /kjv/i.test(x.id + x.shortName)) || en.find(x => x.id === "BSB") || en[0]).id;
+        keep("btr", { te:bib.te, en:bib.en });
+      }
+    }
+    const id = bib[lang];
+    bib.books[id] = bib.books[id] || (await getJson(id + "/books.json")).books;
+    const book = bib.books[id].find(b => b.id === bib.book) || bib.books[id][0];
+    bib.book = book.id; bib.num = Math.min(bib.num, book.numberOfChapters);
+    const key = `${id}/${bib.book}/${bib.num}`;
+    bib.ch[key] = bib.ch[key] || (await getJson(key + ".json")).chapter.content;
+  } catch { bib.err = true; }
+  bib.busy = false;
+  if (tab === 2) render();
+}
+function readAt(book, num) { bib.book = book; bib.num = num; bib.err = false; keep("bbook", book); keep("bnum", num); render(); scrollTo(0,0); }
+function turn(d) {
+  const books = bib.books[bib[lang]]; let i = books.findIndex(b => b.id === bib.book), n = bib.num + d;
+  if (n < 1) { if (!i) return; i--; n = books[i].numberOfChapters; }
+  else if (n > books[i].numberOfChapters) { if (i === books.length - 1) return; i++; n = 1; }
+  readAt(books[i].id, n);
+}
+const words = c => c.map(x => typeof x === "string" ? x : x.text || "").join(" ").replace(/\s+/g," ").trim();
+async function shareVerse(el) {
+  const b = bib.books[bib[lang]].find(x => x.id === bib.book);
+  const text = `${el.dataset.text}\n— ${b.commonName || b.name} ${bib.num}:${el.dataset.n}`;
+  try { navigator.share ? await navigator.share({ text }) : (await navigator.clipboard.writeText(text), el.classList.add("copied")); } catch {}
+}
+tabs[2][3] = () => {
+  const id = bib[lang], books = id && bib.books[id], content = bib.ch[`${id}/${bib.book}/${bib.num}`];
+  if (!content) {
+    if (bib.err) return `<div class="card">${t("బైబిల్ తెరవలేకపోయాం. ఇంటర్నెట్ చూడండి.","Could not open the Bible. Check your internet.")}<br><button onclick="bib.err=false;render()">${t("మళ్లీ ప్రయత్నించండి","Try again")}</button></div>`;
+    setTimeout(loadBible, 0);
+    return `<div class="card">${t("బైబిల్ తెస్తున్నాం...","Loading the Bible...")}</div>`;
+  }
+  const b = books.find(x => x.id === bib.book);
+  const nav = `<div class="row"><button onclick="turn(-1)">‹ ${t("వెనక్కి","Previous")}</button><button onclick="turn(1)">${t("తరువాత","Next")} ›</button></div>`;
+  return `<select onchange="readAt(this.value,1)">${books.map(x => `<option value="${esc(x.id)}" ${x.id === bib.book ? "selected" : ""}>${esc(x.commonName || x.name)}</option>`).join("")}</select>
+  <select onchange="readAt(bib.book,+this.value)">${Array.from({length:b.numberOfChapters},(_,i) => `<option value="${i+1}" ${i+1 === bib.num ? "selected" : ""}>${t("అధ్యాయం","Chapter")} ${i+1}</option>`).join("")}</select>
+  <div class="row"><span><button onclick="setSize(-2)">A−</button> <button onclick="setSize(2)">A+</button></span><small class="mute">${t("వచనం నొక్కితే షేర్","Tap a verse to share")}</small></div>
+  <h2>${esc(b.commonName || b.name)} ${bib.num}</h2><div class="lyrics">${content.map(c => c.type === "heading" ? `<h2>${esc(words(c.content))}</h2>` : c.type === "verse" ? `<p class="vs" data-n="${c.number}" data-text="${esc(words(c.content))}" onclick="shareVerse(this)"><sup>${c.number}</sup> ${esc(words(c.content))}</p>` : "").join("")}</div>${nav}
+  <p class="mute"><small>${lang === "te" ? "ఇండియన్ రివైజ్డ్ వెర్షన్ © 2017, 2019 Bridge Connectivity Solutions · CC BY-SA 4.0" : "King James Version / public domain text"}</small></p>`;
+};
 render();
 </script>
 </body>
