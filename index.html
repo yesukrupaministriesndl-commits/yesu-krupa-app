@@ -167,6 +167,7 @@ nav .on{color:var(--gold);border-top:3px solid var(--gold)}
 #poster{position:fixed;inset:0;z-index:48;background:var(--bg);overflow:auto;padding:16px;text-align:center}#poster[hidden]{display:none}#poster canvas{display:block;margin:10px auto;max-width:100%;max-height:70vh;border-radius:12px}#poster .chips{justify-content:center}.vs{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .credits{text-align:center;font-size:11px;line-height:1.8;opacity:.6;margin:32px 0 8px}.chips .sel,#poster .sel{background:var(--gold);color:#111}.ptext{text-align:left;white-space:pre-wrap}
 #langscreen{position:fixed;inset:0;z-index:49;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}#langscreen[hidden]{display:none}#langscreen img{width:120px;border-radius:50%}#langscreen button{width:100%;max-width:320px;padding:16px;font-size:20px;border:2px solid var(--gold)}
+#ann{position:fixed;inset:0;z-index:44;background:#000b;display:flex;align-items:center;padding:16px;overflow:auto}#ann[hidden]{display:none}#ann .card{width:100%;max-width:420px;margin:auto;text-align:center}
 </style>
 </head>
 <body>
@@ -397,7 +398,7 @@ function render() {
  document.getElementById("name").innerHTML = t("యేసుకృప మినిస్ట్రీస్, నంద్యాల<small>దైవజనులు - బ్రదర్ అందనం ఏసన్న గారు</small>","Yesu Krupa Ministries, Nandyal<small>Man of God - Bro Andanam Yesanna Garu</small>");
  document.getElementById("lang").textContent = t("EN","తె");
  document.getElementById("main").innerHTML = tabs[tab][3]();
- document.getElementById("nav").innerHTML = tabs.map((x,i) => !x || i===6 ? "" : `<button class="${i===tab?"on":""}" onclick="tab=${i};render();scrollTo(0,0)"><span>${x[0]}</span>${t(x[1],x[2])}</button>`).join("");
+ document.getElementById("nav").innerHTML = tabs.map((x,i) => !x || i>=6 ? "" : `<button class="${i===tab?"on":""}" onclick="tab=${i};render();scrollTo(0,0)"><span>${x[0]}</span>${t(x[1],x[2])}</button>`).join("");
 }
 function share() {
  const text = document.querySelector("main .verse").firstChild.textContent;
@@ -1241,6 +1242,76 @@ if (!chosen) {
   langScreen.innerHTML = `<img src="${esc(cfg.logo)}" alt=""><h2>భాష ఎంచుకోండి<br>Choose your language</h2><button onclick="chooseLang('te')">తెలుగు</button><button onclick="chooseLang('en')">English</button>`;
 }
 function chooseLang(l) { langScreen.hidden = true; setLang(l); }
+render();
+</script>
+<script>
+const DICT = `కృప|Grace|అర్హత లేనివారికి దేవుడు చూపే దయ.|God's favour given to those who do not deserve it.
+విశ్వాసం|Faith|దేవుని మాటను నమ్మి ఆయనపై ఆధారపడటం.|Trusting God and relying on His word.
+రక్షణ|Salvation|పాపం నుండి యేసు ద్వారా విడుదల.|Deliverance from sin through Jesus.
+మారుమనస్సు|Repentance|పాపం విడిచి దేవుని వైపు తిరగడం.|Turning away from sin toward God.
+నిబంధన|Covenant|దేవుడు తన ప్రజలతో చేసిన ఒప్పందం.|God's binding promise with His people.
+సువార్త|Gospel|యేసు క్రీస్తు గురించిన శుభవార్త.|The good news about Jesus Christ.
+హల్లెలూయా|Hallelujah|యెహోవాను స్తుతించండి.|Praise the Lord.
+ఆమేన్|Amen|అలాగే జరుగును గాక.|So be it.
+హోసన్నా|Hosanna|రక్షించుము అనే స్తుతి కేక.|A cry of praise meaning save us.
+అపొస్తలుడు|Apostle|సువార్త ప్రకటించుటకు పంపబడినవాడు.|One sent out to preach the gospel.
+ప్రవక్త|Prophet|దేవుని సందేశం చెప్పేవాడు.|One who speaks God's message.
+పస్కా|Passover|ఐగుప్తు నుండి విడుదలను గుర్తుచేసే పండుగ.|Feast remembering the escape from Egypt.
+పెంతెకొస్తు|Pentecost|పరిశుద్ధాత్మ దిగివచ్చిన దినం.|The day the Holy Spirit came.
+అబ్రాహాము|Abraham|విశ్వాసులకు తండ్రి.|The father of those who believe.
+మోషే|Moses|ఇశ్రాయేలీయులను ఐగుప్తు నుండి నడిపించినవాడు.|Led Israel out of Egypt.
+దావీదు|David|ఇశ్రాయేలు రాజు, అనేక కీర్తనలు రాసినవాడు.|King of Israel and writer of many psalms.
+పౌలు|Paul|అన్యజనులకు అపొస్తలుడు.|Apostle to the Gentiles.
+బేత్లెహేము|Bethlehem|యేసు జన్మించిన ఊరు.|The town where Jesus was born.
+గలిలయ|Galilee|యేసు ఎక్కువగా సేవ చేసిన ప్రాంతం.|The region where Jesus did much of His ministry.
+గొల్గొతా|Golgotha|యేసును సిలువ వేసిన స్థలం.|The place where Jesus was crucified.`.split("\n").map(l => { const [te,en,mte,men] = l.split("|"); return { te,en,mte,men }; });
+let xpage = "dict", dq = "", prayers = null;
+const openX = p => { xpage = p; tab = 7; render(); scrollTo(0,0); };
+function dictItems() {
+  const q = dq.toLowerCase();
+  return [...DICT, ...(cfg.dict || [])].filter(w => [w.te,w.en,w.mte,w.men].join(" ").toLowerCase().includes(q))
+    .map(w => `<div class="card"><b>${esc(t(w.te,w.en || w.te))}</b><br>${esc(t(w.mte,w.men || w.mte))}</div>`).join("") || `<div class="card mute">${t("ఏమీ దొరకలేదు.","Nothing found.")}</div>`;
+}
+async function sendPrayer(b) {
+  const msg = val("pm"); if (!msg) return;
+  const { error } = await db.from("prayers").insert({ name: me?.name || "", phone: me?.phone || "", msg });
+  b.textContent = error ? fail() : t("పంపాం 🙏","Sent 🙏"); if (!error) document.getElementById("pm").value = "";
+}
+async function loadPrayers() { const { data } = await db.from("prayers").select("*").order("created_at",{ascending:false}); prayers = data || []; render(); }
+async function donePrayer(id) { await db.from("prayers").delete().eq("id", id); loadPrayers(); }
+tabs[7] = ["","","",() => {
+  if (xpage === "dict") return `<h2>${t("బైబిల్ నిఘంటువు","Bible dictionary")}</h2><input value="${esc(dq)}" placeholder="${t("పదం వెతకండి","Search a word")}" oninput="dq=this.value;document.getElementById('dl').innerHTML=dictItems()"><div id="dl">${dictItems()}</div>`;
+  if (xpage === "notes") return `<h2>${t("ప్రసంగ నోట్స్","Sermon notes")}</h2><textarea rows="16" placeholder="${t("ఇక్కడ రాయండి...","Write here...")}" oninput="keep('notes',this.value)">${esc(store("notes",""))}</textarea><p class="mute">${t("ఈ ఫోన్‌లోనే సేవ్ అవుతుంది.","Saved on this phone only.")}</p>`;
+  return `<h2>${t("ప్రార్థన విన్నపం","Prayer request")}</h2><div class="card"><textarea id="pm" rows="5" maxlength="1000" placeholder="${t("మీ విన్నపం రాయండి","Write your request")}"></textarea><button onclick="sendPrayer(this)">${t("పంపండి","Send")}</button></div>${admin ? `<button onclick="loadPrayers()">📥 ${t("వచ్చిన విన్నపాలు","Received requests")}</button>` + (prayers || []).map(p => `<div class="card">${esc(p.name)} ${esc(p.phone)}<br>${esc(p.msg)}<br><button onclick="donePrayer(${p.id})">✓ ${t("పూర్తయింది","Done")}</button></div>`).join("") : ""}`;
+}];
+const home13 = tabs[0][3];
+tabs[0][3] = () => home13().replace(/(<div class="grid">[\s\S]*?)<\/div>/, (m,g) => g + [["dict","📚",t("నిఘంటువు","Dictionary"),"#00897b"],["pray","🙏",t("ప్రార్థన","Prayer"),"#c2410c"],["notes","📝",t("నోట్స్","Notes"),"#f39c12"]].map(x => `<button onclick="openX('${x[0]}')"><i style="background:${x[3]}">${x[1]}</i>${x[2]}</button>`).join("") + "</div>");
+const blank = () => Array.from({length:10}, () => ({ on:false, te:"", en:"", mte:"", men:"", img:"", link:"" }));
+const ann = document.createElement("div"); ann.id = "ann"; ann.hidden = true; document.body.append(ann);
+function showAnn() {
+  const day = new Date().toDateString(), seen = store("annseen",{});
+  const i = (cfg.popups || []).findIndex((p,i) => p.on && (p.te || p.img) && seen[i] !== day);
+  if (i < 0) return;
+  const p = cfg.popups[i]; seen[i] = day; keep("annseen", seen);
+  ann.innerHTML = `<div class="card">${p.img ? `<img class="banner" src="${esc(p.img)}" alt="">` : ""}<h2>${esc(t(p.te,p.en || p.te))}</h2><p>${esc(t(p.mte,p.men || p.mte))}</p>${/^https:\/\//.test(p.link) ? `<a class="btn" target="_blank" href="${esc(p.link)}">${t("తెరవండి","Open")}</a> ` : ""}<button onclick="ann.hidden=true">${t("మూసేయండి","Close")}</button></div>`;
+  ann.hidden = false;
+}
+async function popImg(i,f) {
+  if (!f) return;
+  const path = Date.now() + "-pop.jpg";
+  const { error } = await db.storage.from("media").upload(path, await shrink(f, 1000), { contentType:"image/jpeg" });
+  if (error) return tell(t("అప్‌లోడ్ కాలేదు.","Upload failed."));
+  draft.popups[i].img = db.storage.from("media").getPublicUrl(path).data.publicUrl; tell(t("ఫోటో వచ్చింది. సేవ్ నొక్కండి.","Photo added. Tap Save."));
+}
+const set13 = settings;
+settings = function () {
+  const base = set13();
+  draft.popups = draft.popups || blank(); draft.dict = draft.dict || [];
+  const f = (path,v,te,en) => `<input value="${esc(v)}" placeholder="${t(te,en)}" oninput="${path}=this.value">`;
+  return `<details class="card"><summary>${t("పాపప్‌లు","Popups")} (10)</summary>${draft.popups.map((p,i) => { const k = `draft.popups[${i}]`; return `<div class="card"><label><input type="checkbox" class="ck" ${p.on ? "checked" : ""} onchange="${k}.on=this.checked"> ${i+1}. ${t("ఆన్","On")}</label>${f(k+".te",p.te,"శీర్షిక (తెలుగు)","Title (Telugu)")}${f(k+".en",p.en,"శీర్షిక (ఇంగ్లీష్)","Title (English)")}${f(k+".mte",p.mte,"సందేశం (తెలుగు)","Message (Telugu)")}${f(k+".men",p.men,"సందేశం (ఇంగ్లీష్)","Message (English)")}${f(k+".link",p.link,"లింక్ (ఐచ్ఛికం)","Link (optional)")}<input type="file" accept="image/*" onchange="popImg(${i},this.files[0])">${p.img ? `<img src="${esc(p.img)}" width="90" alt=""> <button onclick="${k}.img='';tell('')">✕</button>` : ""}</div>`; }).join("")}</details>
+  <details class="card"><summary>${t("నిఘంటువు పదాలు","Dictionary words")} +${draft.dict.length}</summary>${draft.dict.map((w,i) => { const k = `draft.dict[${i}]`; return `<div class="card">${f(k+".te",w.te,"పదం (తెలుగు)","Word (Telugu)")}${f(k+".en",w.en,"పదం (ఇంగ్లీష్)","Word (English)")}${f(k+".mte",w.mte,"అర్థం (తెలుగు)","Meaning (Telugu)")}${f(k+".men",w.men,"అర్థం (ఇంగ్లీష్)","Meaning (English)")}<button onclick="draft.dict.splice(${i},1);tell('')">${t("తొలగించు","Delete")}</button></div>`; }).join("")}<button onclick="draft.dict.push({te:'',en:'',mte:'',men:''});tell('')">+ ${t("కొత్త పదం","Add word")}</button></details>` + base;
+};
+setTimeout(showAnn, 3000);
 render();
 </script>
 </body>
