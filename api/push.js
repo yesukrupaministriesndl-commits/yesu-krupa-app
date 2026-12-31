@@ -40,5 +40,5 @@ export default async function handler(req, res) {
     catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await db("push_subs?endpoint=eq." + encodeURIComponent(s.endpoint), { method: "DELETE" }); }
   })));
   res.json({ sent });
-}
+}module.exports = handler;
 
