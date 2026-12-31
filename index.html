@@ -164,6 +164,7 @@ nav{background:#0f0c15;border-top:2px solid #7a5b14}nav button{color:var(--mute)
 nav .on{color:var(--gold);border-top:3px solid var(--gold)}
 .vs{margin:0 0 6px}.vs sup{color:var(--gold)}.vs.copied{background:#eaae1f33}
 .gphoto{padding:0;background:#000}.gphoto img{width:100%;aspect-ratio:1080/1280;object-fit:contain;display:block}.gfull{width:100%;margin-top:10px;border-radius:12px}
+#poster{position:fixed;inset:0;z-index:48;background:var(--bg);overflow:auto;padding:16px;text-align:center}#poster[hidden]{display:none}#poster canvas{display:block;margin:10px auto;max-width:100%;max-height:70vh;border-radius:12px}#poster .chips{justify-content:center}.vs{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
@@ -1065,7 +1066,7 @@ tabs[2][3] = () => {
   const nav = `<div class="row"><button onclick="turn(-1)">‹ ${t("వెనక్కి","Previous")}</button><button onclick="turn(1)">${t("తరువాత","Next")} ›</button></div>`;
   return `<select onchange="readAt(this.value,1)">${books.map(x => `<option value="${esc(x.id)}" ${x.id === bib.book ? "selected" : ""}>${esc(x.commonName || x.name)}</option>`).join("")}</select>
   <select onchange="readAt(bib.book,+this.value)">${Array.from({length:b.numberOfChapters},(_,i) => `<option value="${i+1}" ${i+1 === bib.num ? "selected" : ""}>${t("అధ్యాయం","Chapter")} ${i+1}</option>`).join("")}</select>
-  <div class="row"><span><button onclick="setSize(-2)">A−</button> <button onclick="setSize(2)">A+</button></span><small class="mute">${t("వచనం నొక్కితే షేర్","Tap a verse to share")}</small></div>
+  <div class="row"><span><button onclick="setSize(-2)">A−</button> <button onclick="setSize(2)">A+</button></span><small class="mute">${t("నొక్కితే షేర్ · పట్టి ఉంచితే పోస్టర్","Tap to share · hold for poster")}</small></div>
   <h2>${esc(b.commonName || b.name)} ${bib.num}</h2><div class="lyrics">${content.map(c => c.type === "heading" ? `<h2>${esc(words(c.content))}</h2>` : c.type === "verse" ? `<p class="vs" data-n="${c.number}" data-text="${esc(words(c.content))}" onclick="shareVerse(this)"><sup>${c.number}</sup> ${esc(words(c.content))}</p>` : "").join("")}</div>${nav}
   <p class="mute"><small>${lang === "te" ? "ఇండియన్ రివైజ్డ్ వెర్షన్ © 2017, 2019 Bridge Connectivity Solutions · CC BY-SA 4.0" : "King James Version / public domain text"}</small></p>`;
 };
@@ -1109,6 +1110,66 @@ settings = function () {
   ${draft.gallery.length < 20 ? `<button onclick="gOpenAdmin=0;draft.gallery.push({te:'',en:'',photos:[]});tell('')">+ ${t("కొత్త విభాగం","New category")}</button>` : ""}</details>` + base;
 };
 document.getElementById("nav").addEventListener?.("click", () => { gCat = -1; gPic = ""; });
+render();
+</script>
+<script>
+const pbox = document.createElement("div"); pbox.id = "poster"; pbox.hidden = true; document.body.append(pbox);
+const BGS = [["#2b1055","#7c3aed"],["#0b3d2e","#0f766e"],["#4a0d0d","#b45309"],["#0b1e4a","#2563eb"],["#111111","#444444"]];
+let pbg = 0, pverse = ["",""], held = false, holdTimer;
+const loadImg = src => new Promise(ok => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+function lines(x, text, max) {
+  const out = []; let line = "";
+  for (const w of text.split(" ")) { const next = line ? line + " " + w : w; if (x.measureText(next).width > max && line) { out.push(line); line = w; } else line = next; }
+  return out.concat(line);
+}
+async function draw() {
+  const c = document.getElementById("pc"), x = c.getContext("2d"), [text, ref] = pverse;
+  const font = s => `700 ${s}px "Noto Serif Telugu","Noto Serif",serif`;
+  try { await document.fonts.load(font(60), text + ref); } catch {}
+  const g = x.createLinearGradient(0,0,1080,1920); g.addColorStop(0,BGS[pbg][0]); g.addColorStop(1,BGS[pbg][1]);
+  x.fillStyle = g; x.fillRect(0,0,1080,1920);
+  x.strokeStyle = "#eaae1f"; x.lineWidth = 6; x.strokeRect(40,40,1000,1840);
+  const logo = await loadImg(cfg.logo);
+  if (logo) { x.save(); x.beginPath(); x.arc(540,240,120,0,7); x.fillStyle = "#fff"; x.fill(); x.clip(); x.drawImage(logo,430,130,220,220); x.restore(); }
+  let size = 76, rows;
+  do { x.font = font(size); rows = lines(x, text, 880); size -= 4; } while (rows.length * size * 1.8 > 1100 && size > 30);
+  const lh = (size + 4) * 1.8; x.textAlign = "center"; x.fillStyle = "#fff";
+  let y = 990 - rows.length * lh / 2 + lh / 2;
+  for (const r of rows) { x.fillText(r,540,y); y += lh; }
+  x.fillStyle = "#ffd34d"; x.font = font(48); x.fillText("— " + ref, 540, y + 30);
+  x.fillStyle = "#fff"; x.font = font(40);
+  x.fillText(cfg["name_" + lang] || cfg.name_te, 540, 1800, 960);
+}
+function poster(text, ref) {
+  pverse = [text, ref]; pbox.hidden = false;
+  pbox.innerHTML = `<button onclick="pbox.hidden=true">✕ ${t("మూసేయండి","Close")}</button><canvas id="pc" width="1080" height="1920"></canvas>
+  <div class="chips"><button onclick="pbg=(pbg+1)%BGS.length;draw()">🎨 ${t("రంగు మార్చు","Colour")}</button><button onclick="sendPoster()">📤 ${t("షేర్","Share")}</button><button onclick="savePoster()">⬇ ${t("సేవ్","Save")}</button></div>`;
+  draw();
+}
+const posterBlob = () => new Promise(ok => document.getElementById("pc").toBlob(ok, "image/png"));
+async function savePoster() {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await posterBlob()); a.download = "yesukrupa-verse.png"; a.click();
+}
+async function sendPoster() {
+  const file = new File([await posterBlob()], "yesukrupa-verse.png", { type:"image/png" });
+  if (navigator.canShare?.({ files:[file] })) try { await navigator.share({ files:[file] }); } catch {}
+  else savePoster();
+}
+function versePoster(el) {
+  const b = bib.books[bib[lang]].find(x => x.id === bib.book);
+  poster(el.dataset.text, `${b.commonName || b.name} ${bib.num}:${el.dataset.n}`);
+}
+const stopHold = () => clearTimeout(holdTimer);
+document.addEventListener("pointerdown", e => {
+  held = false; const el = e.target.closest?.(".vs"); if (!el) return;
+  holdTimer = setTimeout(() => { held = true; versePoster(el); }, 550);
+});
+for (const ev of ["pointerup","pointercancel","scroll"]) document.addEventListener(ev, stopHold, true);
+const share10 = shareVerse;
+shareVerse = function (el) { if (held) { held = false; return; } share10(el); };
+function todayPoster() { const v = verses[Math.floor(ist()/86400000) % verses.length]; const d = document.createElement("textarea"), plain = s => { d.innerHTML = s; return d.value || s; }; poster(plain(t(v[0],v[2])), plain(t(v[1],v[3]))); }
+const home11 = tabs[0][3];
+tabs[0][3] = () => home11().replace(/<div class="ref">[\s\S]*?<\/div>/, m => m + `<button onclick="todayPoster()">🖼️ ${t("పోస్టర్ చేయండి","Make poster")}</button>`);
 render();
 </script>
 </body>
