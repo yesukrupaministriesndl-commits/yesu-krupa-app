@@ -3,7 +3,7 @@ const URL_ = "https://xpuscchljkbcmfmulyeg.supabase.co/rest/v1/";
 const PUB = "sb_publishable_l-Nvv017Uw-rzBl-0QkdtA_iroWJZtw";
 const MEETS = [[0,"06:00","మొదటి ఆరాధన","1st Service"],[0,"10:00","రెండవ ఆరాధన","2nd Service"],[0,"18:00","మూడవ ఆరాధన","3rd Service"],[3,"10:00","స్త్రీల ప్రార్థన","Women's Prayer"],[5,"10:00","ఉపవాస ప్రార్థన","Fasting Prayer"],[6,"18:00","యవ్వనస్థుల కూడిక","Youth Meet"]].map(([day,time,te,en]) => ({ day, time, te, en }));
 
-export default async function handler(req, res) {
+async function run(req, res) {
   if (req.method !== "POST") return res.status(405).end();
   const secret = process.env.SUPABASE_SECRET_KEY;
   const db = (path, opt = {}) => fetch(URL_ + path, { ...opt, headers: { apikey: secret, ...opt.headers } });
@@ -33,11 +33,18 @@ export default async function handler(req, res) {
   if (!messages.length) return res.json({ sent: 0 });
   webpush.setVapidDetails("mailto:yesukrupaministries7@gmail.com", settings.vapid_public, process.env.VAPID_PRIVATE_KEY);
   const subs = await (await db("push_subs?select=endpoint,sub,lang")).json();
-  let sent = 0;
+  if (!Array.isArray(subs)) throw new Error("push_subs: " + subs.message);
+  let sent = 0, failed = "";
   await Promise.all(subs.flatMap(s => messages.map(async m => {
     const [title, body] = m[s.lang === "en" ? "en" : "te"];
     try { await webpush.sendNotification(s.sub, JSON.stringify({ title, body }), { TTL: 3600 }); sent++; }
-    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await db("push_subs?endpoint=eq." + encodeURIComponent(s.endpoint), { method: "DELETE" }); }
+    catch (e) { failed = e.statusCode || e.message; if (e.statusCode === 404 || e.statusCode === 410) await db("push_subs?endpoint=eq." + encodeURIComponent(s.endpoint), { method: "DELETE" }); }
   })));
-  res.json({ sent });
+  res.json({ sent, phones: subs.length, failed });
+}
+
+export default async function handler(req, res) {
+  const missing = ["VAPID_PRIVATE_KEY", "SUPABASE_SECRET_KEY", "CRON_SECRET"].filter(k => !process.env[k]);
+  if (missing.length) return res.status(500).json({ error: "missing " + missing.join(", ") });
+  try { await run(req, res); } catch (e) { res.status(500).json({ error: String(e.body || e.message) }); }
 }
