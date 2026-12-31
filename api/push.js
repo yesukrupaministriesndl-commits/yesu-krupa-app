@@ -1,4 +1,3 @@
-
 import webpush from "web-push";
 
 const URL = "https://xpuscchljkbmcfmulyeg.supabase.co/rest/v1/";
@@ -17,11 +16,13 @@ export default async function handler(req, res) {
     const now = new Date(Date.now() + 19800000);
     const minute = now.getUTCDay() * 1440 + now.getUTCHours() * 60 + now.getUTCMinutes();
     for (const m of settings.meets || MEETS) {
-      const [h, mil] = m.split(".").map(Number);
-      const wait = ((m.day * 1440 + h * 60 + mil * 60 - minute) % 10080 + 10080) % 10080;
+      const [day, time, te, en] = m;
+      const [h, mil] = time.split(":").map(Number);
+      const dayNum = Number(day);
+      const wait = ((dayNum * 1440 + h * 60 + mil - minute) % 10080 + 10080) % 10080;
       for (const before of [60, 30, 5]) {
         if (wait <= before && wait > before - 5) {
-          messages.push({ te: "[ " + m.te + " ]" + `${before} నిముషాల్లో`, en: "[ " + m.en + " ]" + ` Starts in ${before} minutes` });
+          messages.push({ te: "[ " + te + " ]" + `${before} నిముషాల్లో`, en: "[ " + en + " ]" + ` Starts in ${before} minutes` });
         }
       }
     }
@@ -34,8 +35,13 @@ export default async function handler(req, res) {
     messages.push({ te: title, body: body || "", en: title, body: body || "" });
   }
 
+  const vapidPublic = process.env.VAPID_PUBLIC_KEY || settings.vapid_public;
+
   if (messages.length) {
-    webpush.setVapidDetails("mailto:yesukrupaministries1970@gmail.com", settings.vapid_public, process.env.VAPID_PRIVATE_KEY);
+    if (!vapidPublic || !process.env.VAPID_PRIVATE_KEY) {
+      return res.status(500).json({ error: "Missing VAPID keys" });
+    }
+    webpush.setVapidDetails("mailto:yesukrupaministries1970@gmail.com", vapidPublic, process.env.VAPID_PRIVATE_KEY);
     const subs = await db("push_subs?select=endpoint,sub,lang");
     let sent = 0;
     await Promise.all(subs.flatMap(s => messages.map(async m => {
