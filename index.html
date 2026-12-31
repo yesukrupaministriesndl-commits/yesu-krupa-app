@@ -404,7 +404,7 @@ function extra() {
     const d = ist().getUTCDay(), v = verses[Math.floor(ist()/86400000) % verses.length];
     body = `<h2>${t("నోటిఫికేషన్లు","Notifications")}</h2><div class="card">${t("నేటి వాక్యం","Today's verse")}<br>${t(v[0],v[2])}<br><small>${t(v[1],v[3])}</small></div>
     <div class="card">${t("నేటి కూడికలు","Today's meetings")}${meets.filter(m => m[0] === d).map(row).join("")}${d ? `<div>${t("గొలుసు ప్రార్థన: ఉ. 10 - సా. 5","Chain prayers: 10 AM - 5 PM")}</div>` : ""}</div>`;
-  } else body = `<h2>${t("హోమ్ స్క్రీన్‌కి యాడ్ చేయండి","Add to Home Screen")}</h2><div class="card">${/iphone|ipad/i.test(navigator.userAgent) ? t("Safari లో షేర్ బటన్ నొక్కి, “Add to Home Screen” ఎంచుకోండి.","In Safari, tap Share, then “Add to Home Screen”.") : t("బ్రౌజర్ మెనూ ⋮ నొక్కి, “Add to Home screen” ఎంచుకోండి.","Open the browser menu ⋮ and choose “Add to Home screen”.")}</div>`;
+  } else body = `<h2>${t("హోమ్ స్క్రీన్‌కి యాడ్ చేయండి","Add to Home Screen")}</h2><div class="card">${/iphone|ipad/i.test(navigator.userAgent) ? t("Safari లో షేర్ బటన్ నొక్కి, “Add to Home Screen” ఎంచుకోండి.","In Safari, tap Share, then “Add to Home Screen”.") : t("బ్రౌజర్ మెనూ ⋮ నొక్కి, హోమ్ స్క్రీన్‌కి యాడ్ చేయండి.","Open the browser menu ⋮ and choose “Add to Home screen”.")}</div>`;
   sheet.innerHTML = body + `<button onclick="sheetKind='';extra()">${t("మూసేయండి","Close")}</button>`;
 }
 const baseRender = render;
@@ -529,7 +529,7 @@ function popLater() { mark("p_" + popStep); showPop(popStep === "notify" ? "inst
 async function popYes() {
   if (popStep === "notify") { try { await Notification.requestPermission(); } catch {} mark("p_notify"); return showPop("install"); }
   if (ask) { ask.prompt(); ask = null; mark("p_install"); showPop(""); }
-  else pop.querySelector("p").textContent = t("Chrome మెనూ ⋮ నొక్కి “Add to Home screen” ఎంచుకోండి.","Open the Chrome menu ⋮ and tap “Add to Home screen”.");
+  else pop.querySelector("p").textContent = t("Chrome మెనూ ⋮ నొక్కి, హోమ్ స్క్రీన్‌కి యాడ్ చేయండి.","Open the Chrome menu ⋮ and tap “Add to Home screen”.");
 }
 const installBtn = document.getElementById("install");
 if (standalone()) installBtn.hidden = true;
@@ -638,7 +638,7 @@ function body() {
   if (sv === "recent") return h(t("ఇటీవల విన్నవి","Recently played")) + rows(recent.map(byId).filter(Boolean));
   if (sv === "off") return h(t("డౌన్‌లోడ్స్","Downloads")) + rows(all.filter(s => blobs[s.audio_url]));
   if (sv[0] === "s") { const x = singers().find(x => "s"+x.id === sv); return h(x ? sname(x) : "") + rows(all.filter(s => s.singer === x?.id)); }
-  if (sv[0] === "a") { const n = albums()[+sv.slice(1)]; return h(esc(n || "")) + rows(all.filter(s => s.album === n)); }
+  if (sv[0] === "a") { const n = albums()[+sv.slice(1)]; return h(esc(pick(ykm().find(s => s.album === n) || {},"album"))) + rows(all.filter(s => s.album === n)); }
   const tile = (v,i,c,label) => `<button class="tile" onclick="go('${v}')"><i style="background:${c}33">${i}</i>${label}</button>`;
   return `<div class="tiles">${tile("liked","❤️","#e53935",t("ఇష్టమైన పాటలు","Liked songs"))}${tile("top","📊","#f59e0b",t("ఎక్కువగా విన్నవి","Most played"))}${tile("singers","👥","#14b8a6",t("గాయకులు","Singers"))}${tile("albums","💿","#8b5cf6",t("ఆల్బమ్స్","Albums"))}${tile("off","⬇️","#22c55e",t("డౌన్‌లోడ్స్","Downloads"))}${tile("recent","🕒","#0ea5e9",t("ఇటీవల విన్నవి","Recently played"))}</div>
   ${albums().length ? h(t("ఆల్బమ్స్","Albums")) + `<div class="chips">${albumCards()}</div>` : ""}
@@ -662,7 +662,7 @@ const artSettings = settings;
 settings = function () {
   const base = artSettings();
   const up = (kind,i,name,url) => `<div class="card">${name}${url ? ` <img src="${esc(url)}" width="60" alt="">` : ""}<input type="file" accept="image/*" onchange="art('${kind}',${i},this.files[0])"></div>`;
-  return `<details class="card"><summary>${t("ఆల్బమ్, గాయకుల ఫోటోలు","Album and singer photos")}</summary>${albums().map((n,i) => up("album",i,esc(n),(draft.covers || {})[n])).join("")}${draft.singers.map((x,i) => up("singer",i,sname(x),x.photo)).join("")}</details>` + base;
+  return `<details class="card"><summary>${t("ఆల్బమ్, గాయకుల ఫోటోలు","Album and singer photos")}</summary>${albums().map((n,i) => up("album",i,esc(pick(ykm().find(s => s.album === n) || {},"album")),(draft.covers || {})[n])).join("")}${draft.singers.map((x,i) => up("singer",i,sname(x),x.photo)).join("")}</details>` + base;
 };
 render();
 </script>
@@ -707,7 +707,7 @@ settings = function () {
   const base = quizBase();
   draft.quiz = draft.quiz || JSON.parse(JSON.stringify(DEF.quiz));
   const f = (v,set,ph) => `<input value="${esc(v)}" placeholder="${ph}" oninput="${set}=this.value">`;
-  return `<details class="card"><summary>${t("అడ్మిన్ ఫోన్ నంబర్","Admin phone number")}</summary>${f(draft.admin_phone || "", "draft.admin_phone", "Phone")}</details>
+  return `<details class="card"><summary>${t("అడ్మిన్ ఫోన్ నంబర్","Admin phone number")}</summary>${f(draft.admin_phone || "", "draft.admin_phone", t("ఫోన్ నంబర్","Phone number"))}</details>
   <details class="card"><summary>${t("బైబిల్ క్విజ్","Bible quiz")}</summary>${draft.quiz.map((q,i) => `<div class="card">${f(q.q_te,`draft.quiz[${i}].q_te`,t("ప్రశ్న (తెలుగు)","Question (Telugu)"))}${f(q.q_en,`draft.quiz[${i}].q_en`,t("ప్రశ్న (ఇంగ్లీష్)","Question (English)"))}
   ${[0,1,2,3].map(n => f(q.te[n],`draft.quiz[${i}].te[${n}]`,`${n+1} · ${t("తెలుగు","Telugu")}`) + f(q.en[n],`draft.quiz[${i}].en[${n}]`,`${n+1} · ${t("ఇంగ్లీష్","English")}`)).join("")}
   <label>${t("సరైన జవాబు","Correct answer")}<select onchange="draft.quiz[${i}].a=+this.value">${[0,1,2,3].map(n => `<option value="${n}" ${q.a === n ? "selected" : ""}>${n+1}</option>`).join("")}</select></label><button onclick="draft.quiz.splice(${i},1);tell('')">${t("తొలగించు","Delete")}</button></div>`).join("")}<button onclick="draft.quiz.push({q_te:'',q_en:'',te:['','','',''],en:['','','',''],a:0});tell('')">+ ${t("కొత్త ప్రశ్న","Add question")}</button></details>` + base;
@@ -836,7 +836,7 @@ tabs[4][3] = () => {
 const homeOld = tabs[0][3];
 tabs[0][3] = () => {
   const v = vids.find(x => x.live === "live") || vids.find(x => x.live === "none"), h = homeOld();
-  return v ? h.replace(/<img class="banner"[^>]*>/, () => `<button class="hero-v" onclick="watch('${esc(v.id)}')"><img class="banner" src="${thumb(v.id)}" alt="">${v.live === "live" ? '<b class="badge">LIVE</b>' : ""}<span>${esc(v.title)}</span></button>`) : h;
+  return v ? h.replace(/<img class="banner"[^>]*>/, () => `<button class="hero-v" onclick="watch('${esc(v.id)}')"><img class="banner" src="${thumb(v.id)}" alt="">${v.live === "live" ?  `<b class="badge">${t("లైవ్","LIVE")}</b>` : ""}<span>${esc(v.title)}</span></button>`) : h;
 };
 fields.num = "num";
 const admin5 = tabs[5][3];
